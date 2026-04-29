@@ -1,0 +1,4051 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Track multi-language book translation, design, and proofing pipelines across Hindi, Marathi, and Bengali with real-time progress dashboards." />
+  <title>Translation Seva: Dashboard</title>
+  <link rel="icon" href="/logo.jpg" type="image/x-icon" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Recharts / Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS for Excel export/import -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#2563EB',
+            accent:  '#10B981',
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background:
+        radial-gradient(1200px 440px at 6% -10%, rgba(14, 165, 233, 0.18), transparent 45%),
+        radial-gradient(1000px 420px at 94% -8%, rgba(16, 185, 129, 0.14), transparent 48%),
+        linear-gradient(180deg, #F7FCFF 0%, #F2F8FF 32%, #ECF8F2 100%);
+      color: #0F172A;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Scrollbar */
+    .smooth-scrollbar {
+      scrollbar-width: thin;
+      scrollbar-color: #94A3B8 transparent;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    .smooth-scrollbar::-webkit-scrollbar { width: 8px; height: 8px; }
+    .smooth-scrollbar::-webkit-scrollbar-track { background: transparent; border-radius: 999px; }
+    .smooth-scrollbar::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #CBD5E1 0%, #94A3B8 100%);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+    .smooth-scrollbar:hover::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #94A3B8 0%, #64748B 100%);
+    }
+
+    /* Editable cell */
+    .editable-cell { outline: none; }
+    .editable-cell:focus { background: #EFF6FF; border-radius: 4px; }
+
+    /* Collapse animation */
+    .collapsible { overflow: hidden; transition: max-height 0.3s ease, opacity 0.3s ease; }
+    .collapsible.collapsed { max-height: 0 !important; opacity: 0; }
+
+    /* Dashboard slide */
+    #dashboard-panel {
+      position: relative;
+      transition: max-height 0.4s ease, opacity 0.3s ease;
+      overflow: hidden;
+      background:
+        radial-gradient(900px 260px at 8% -30%, rgba(56,189,248,.16), transparent 60%),
+        radial-gradient(760px 230px at 92% -26%, rgba(16,185,129,.14), transparent 62%),
+        linear-gradient(180deg, rgba(248,251,255,.92), rgba(241,249,255,.88));
+    }
+    #dashboard-panel.hidden-panel { max-height: 0; opacity: 0; }
+
+    /* Toast */
+    #toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+    .toast { padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.15); animation: slideIn 0.25s ease; }
+    .toast.success { background: #10B981; }
+    .toast.error   { background: #EF4444; }
+    @keyframes slideIn { from { transform: translateX(60px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    body.modal-open { overflow: hidden; }
+    .app-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background:
+        radial-gradient(800px 360px at 50% 0%, rgba(15, 23, 42, .2), transparent 70%),
+        rgba(15, 23, 42, .52);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      backdrop-filter: blur(4px);
+    }
+    .app-modal {
+      width: min(460px, 100%);
+      border-radius: 18px;
+      border: 1px solid #D9E2EC;
+      background:
+        radial-gradient(340px 120px at 0% 0%, rgba(59,130,246,.08), transparent 72%),
+        linear-gradient(180deg, #FFFFFF, #F8FAFC);
+      box-shadow: 0 26px 60px rgba(15, 23, 42, .32);
+      animation: modalIn .18s ease;
+    }
+    .app-modal.danger {
+      border-color: #FECACA;
+      background:
+        radial-gradient(380px 140px at 0% 0%, rgba(248,113,113,.14), transparent 72%),
+        linear-gradient(180deg, #FFFFFF, #FFF7F7);
+    }
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(8px) scale(.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .app-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 14px 16px 11px;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .app-modal-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .app-modal-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      border: 1px solid #BFDBFE;
+      background: linear-gradient(180deg, #EFF6FF, #DBEAFE);
+      color: #1D4ED8;
+      font-size: 15px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .app-modal-icon.danger {
+      border-color: #FECACA;
+      background: linear-gradient(180deg, #FEE2E2, #FECACA);
+      color: #B91C1C;
+    }
+    .app-modal-title {
+      margin: 0;
+      color: #0F172A;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .app-modal-subtitle {
+      margin: 2px 0 0;
+      color: #64748B;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .app-modal-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #fff;
+      color: #64748B;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all .15s ease;
+    }
+    .app-modal-close:hover { color: #0F172A; border-color: #CBD5E1; background: #F8FAFC; }
+    .app-modal-body { padding: 14px 16px; }
+    .app-modal-msg {
+      margin: 0;
+      color: #334155;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre-line;
+    }
+    .app-modal-msg.danger {
+      color: #7F1D1D;
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      border-radius: 10px;
+      padding: 9px 10px;
+      line-height: 1.5;
+    }
+    .app-modal-input {
+      width: 100%;
+      margin-top: 12px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid #CBD5E1;
+      background: #fff;
+      padding: 0 12px;
+      font-size: 13px;
+      color: #0F172A;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .app-modal-input:focus {
+      outline: none;
+      border-color: #3B82F6;
+      box-shadow: 0 0 0 4px rgba(59,130,246,.15);
+    }
+    .app-modal-checklist {
+      margin-top: 12px;
+      max-height: 220px;
+      overflow: auto;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      background: #fff;
+      padding: 8px;
+      display: grid;
+      gap: 6px;
+    }
+    .app-modal-check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #F1F5F9;
+      border-radius: 8px;
+      background: #F8FAFC;
+      padding: 6px 8px;
+    }
+    .app-modal-check-item input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      accent-color: #2563EB;
+      flex-shrink: 0;
+    }
+    .app-modal-check-item span {
+      font-size: 12px;
+      color: #334155;
+      line-height: 1.3;
+      word-break: break-word;
+    }
+    .app-modal-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px 14px;
+      border-top: 1px solid #E2E8F0;
+    }
+    .app-modal-hint {
+      color: #64748B;
+      font-size: 11px;
+      margin: 0;
+    }
+    .app-modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .app-modal-btn {
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid #CBD5E1;
+      background: #fff;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 0 12px;
+      transition: all .15s ease;
+    }
+    .app-modal-btn:hover { background: #F8FAFC; border-color: #94A3B8; }
+    .app-modal-btn.primary {
+      border-color: #2563EB;
+      background: #2563EB;
+      color: #fff;
+      box-shadow: 0 10px 18px rgba(37,99,235,.22);
+    }
+    .app-modal-btn.primary:hover { background: #1D4ED8; border-color: #1D4ED8; }
+    .app-modal-btn.danger {
+      border-color: #DC2626;
+      background: linear-gradient(180deg, #EF4444, #DC2626);
+      color: #fff;
+      box-shadow: 0 12px 20px rgba(220,38,38,.26);
+    }
+    .app-modal-btn.danger:hover { background: linear-gradient(180deg, #DC2626, #B91C1C); border-color: #B91C1C; }
+
+    /* Table */
+    .data-table th { position: sticky; top: 0; background: #F8FAFC; z-index: 2; }
+    .data-table td, .data-table th { white-space: nowrap; }
+
+    /* Chart canvas */
+    .chart-box {
+      position: relative;
+      height: 240px;
+      border-radius: 14px;
+      border: 1px solid rgba(203, 213, 225, .72);
+      padding: 8px;
+      background:
+        radial-gradient(420px 120px at 12% -16%, rgba(37,99,235,.08), transparent 62%),
+        linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.95));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.78);
+    }
+    .chart-box::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 14px;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,.34), transparent 38%),
+        repeating-linear-gradient(
+          to right,
+          rgba(148,163,184,.055) 0px,
+          rgba(148,163,184,.055) 1px,
+          transparent 1px,
+          transparent 28px
+        );
+    }
+
+    /* Rotate chevron */
+    .chevron { transition: transform 0.25s ease; }
+    .chevron.open { transform: rotate(180deg); }
+
+    /* Highlight row on hover */
+    .data-table tbody tr:hover td { background: #F0F9FF; }
+
+    /* Input reset */
+    input[type="text"], input[type="number"] {
+      background: transparent;
+      border: none;
+      outline: none;
+      width: 100%;
+      font-size: 12px;
+      font-family: inherit;
+    }
+    input[type="text"]:focus, input[type="number"]:focus {
+      background: #EFF6FF;
+      border-radius: 4px;
+      padding: 1px 4px;
+    }
+
+    .percent-cell {
+      position: relative;
+    }
+
+    .percent-cell span {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 12px;
+      color: #9CA3AF;
+      pointer-events: none;
+    }
+
+    .percent-cell input {
+      padding-right: 18px;
+      text-align: right;
+    }
+
+    .dashboard-stage-btn {
+      font-size: 11px;
+      font-weight: 700;
+      color: #4b5d72;
+      border: 1px solid rgba(148,163,184,.35);
+      background: linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.92));
+      border-radius: 999px;
+      padding: 6px 11px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 4px 10px rgba(15,23,42,.06);
+      transition: all .18s ease;
+    }
+    .dashboard-stage-btn:hover {
+      border-color: rgba(96,165,250,.55);
+      color: #1e3a8a;
+      background: #f2f8ff;
+      transform: translateY(-1px);
+    }
+    .dashboard-stage-btn.active {
+      color: #1f4f7a;
+      border-color: #8db1d2;
+      background: linear-gradient(180deg, #edf5fb, #ddebf6);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), 0 3px 10px rgba(66,113,154,.16);
+    }
+    .dashboard-stage-btn[data-stage="translationDone"].active {
+      color: #5a4a7d;
+      border-color: #c6bdd8;
+      background: linear-gradient(180deg, #f6f3fa, #ebe6f4);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.62), 0 3px 10px rgba(90,74,125,.14);
+    }
+    .dashboard-stage-btn[data-stage="checkingPhase"].active {
+      color: #27557d;
+      border-color: #a6c2da;
+      background: linear-gradient(180deg, #eef5fb, #dfeaf5);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 0 3px 10px rgba(39,85,125,.15);
+    }
+    .dashboard-stage-btn[data-stage="indesignPh1"].active {
+      color: #206f73;
+      border-color: #9bcdd1;
+      background: linear-gradient(180deg, #eef8f8, #ddefef);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 0 3px 10px rgba(32,111,115,.14);
+    }
+    .dashboard-stage-btn[data-stage="indesignPh2"].active {
+      color: #365a73;
+      border-color: #aac1d1;
+      background: linear-gradient(180deg, #eff6fb, #e0edf6);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 0 3px 10px rgba(54,90,115,.14);
+    }
+    .dashboard-stage-btn[data-stage="finalProofreading"].active {
+      color: #7d4d62;
+      border-color: #d9b9c7;
+      background: linear-gradient(180deg, #fbf4f7, #f2e7ed);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 0 3px 10px rgba(125,77,98,.13);
+    }
+    .dashboard-stage-btn[data-stage="finalIndesignUpdate"].active {
+      color: #2f6d5b;
+      border-color: #a7d2c4;
+      background: linear-gradient(180deg, #eef8f4, #e0f0e9);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 0 3px 10px rgba(47,109,91,.14);
+    }
+    .dashboard-stage-btn[data-stage="overall"].active {
+      color: #364456;
+      border-color: #bdc9d5;
+      background: linear-gradient(180deg, #f8fafc, #e9eef4);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 0 3px 10px rgba(54,68,86,.13);
+    }
+    .dashboard-shell {
+      position: relative;
+      overflow: hidden;
+      border-radius: 22px;
+      border: 1px solid rgba(148,163,184,.3);
+      background:
+        radial-gradient(900px 280px at -8% -28%, rgba(56,189,248,.14), transparent 62%),
+        radial-gradient(760px 240px at 106% -30%, rgba(16,185,129,.11), transparent 62%),
+        linear-gradient(180deg, rgba(255,255,255,.97), rgba(248,251,255,.95));
+      box-shadow: 0 22px 45px rgba(15,23,42,.12), inset 0 1px 0 rgba(255,255,255,.75);
+    }
+    .dashboard-shell::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 3px;
+      background: linear-gradient(90deg, rgba(37,99,235,.75), rgba(14,165,233,.7), rgba(20,184,166,.75));
+      pointer-events: none;
+    }
+    .dashboard-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .dashboard-eyebrow {
+      margin: 0;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .09em;
+      text-transform: uppercase;
+    }
+    .dashboard-title {
+      margin: 4px 0 0;
+      color: #0f172a;
+      font-size: clamp(20px, 2.7vw, 28px);
+      font-weight: 800;
+      letter-spacing: -.02em;
+      line-height: 1.12;
+    }
+    .dashboard-subtitle {
+      margin: 8px 0 0;
+      color: #475569;
+      font-size: 12px;
+      line-height: 1.5;
+      max-width: 580px;
+    }
+    .dashboard-head-chip {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(191,219,254,.92);
+      background: linear-gradient(180deg, rgba(239,246,255,.98), rgba(219,234,254,.94));
+      color: #1e3a8a;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 8px 18px rgba(37,99,235,.15);
+      white-space: nowrap;
+    }
+    .dashboard-head-chip::before {
+      content: '';
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #0ea5e9;
+      box-shadow: 0 0 0 4px rgba(14,165,233,.16);
+    }
+    .dashboard-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px;
+      border: 1px solid rgba(203,213,225,.75);
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(255,255,255,.94), rgba(248,250,252,.9));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.7);
+      margin-bottom: 12px;
+    }
+    .dashboard-filter-select {
+      height: 34px;
+      min-width: 160px;
+      border: 1px solid rgba(148,163,184,.45);
+      border-radius: 11px;
+      padding: 0 12px;
+      font-size: 12px;
+      color: #334155;
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(15,23,42,.06);
+    }
+    .dashboard-filter-select:focus {
+      outline: none;
+      border-color: #60A5FA;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.16);
+    }
+    .dashboard-legend {
+      padding: 6px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(203,213,225,.65);
+      background: rgba(255,255,255,.75);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.6);
+      margin-bottom: 14px;
+    }
+    .dashboard-chart-grid {
+      gap: 14px;
+    }
+    .dashboard-chart-card {
+      padding: 14px;
+      border-radius: 16px;
+    }
+    .chart-card-title {
+      margin: 0 0 10px;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .kpi-tile {
+      position: relative;
+      overflow: hidden;
+      border-radius: 14px;
+      border: 1px solid rgba(203,213,225,.8);
+      background: linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.95));
+      box-shadow: 0 8px 18px rgba(15,23,42,.08);
+      padding: 12px 12px 11px;
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .kpi-tile::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto auto 0;
+      width: 100%;
+      height: 3px;
+      background: linear-gradient(90deg, var(--kpi-color), rgba(255,255,255,.8));
+    }
+    .kpi-tile:hover {
+      transform: translateY(-2px);
+      border-color: rgba(59,130,246,.45);
+      box-shadow: 0 16px 30px rgba(15,23,42,.13);
+    }
+    .kpi-tile-label {
+      color: #64748b;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+    .kpi-tile-value {
+      color: var(--kpi-color);
+      font-size: clamp(21px, 2.3vw, 28px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -.02em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .col-move-btn {
+      width: 16px;
+      height: 16px;
+      border: 1px solid #E2E8F0;
+      border-radius: 4px;
+      font-size: 10px;
+      line-height: 1;
+      color: #64748B;
+      background: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .col-move-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+    .summary-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      border: 1px solid #E2E8F0;
+      background: #fff;
+      padding: 4px 9px;
+      box-shadow: 0 1px 2px rgba(15,23,42,.05);
+    }
+    .actions-head-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid #BFDBFE;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.5);
+    }
+    .row-action-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      border: 1px solid #E2E8F0;
+      background: rgba(255,255,255,.9);
+      box-shadow: 0 6px 14px rgba(15,23,42,.08);
+      transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease;
+    }
+    tr:hover .row-action-wrap {
+      transform: translateY(-1px);
+      border-color: #BFDBFE;
+      box-shadow: 0 10px 18px rgba(37,99,235,.14);
+    }
+    .row-action-btn {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #fff;
+      color: #94A3B8;
+      transition: all .15s ease;
+    }
+    .row-action-btn:hover {
+      color: #2563EB;
+      border-color: #BFDBFE;
+      background: #EFF6FF;
+    }
+    .row-action-btn:disabled {
+      opacity: .35;
+      cursor: not-allowed;
+    }
+    .row-action-btn.delete:hover {
+      color: #DC2626;
+      border-color: #FECACA;
+      background: #FEF2F2;
+    }
+    .drag-handle {
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: 1px solid #E2E8F0;
+      background: #fff;
+      color: #94A3B8;
+      cursor: grab;
+      transition: all .15s ease;
+    }
+    .drag-handle:hover {
+      color: #0369A1;
+      border-color: #BAE6FD;
+      background: #F0F9FF;
+    }
+    .drag-handle:active { cursor: grabbing; }
+    .drag-over-target {
+      outline: 2px dashed rgba(14, 165, 233, .5);
+      outline-offset: -2px;
+    }
+
+    .resizable-th { position: relative; }
+    .col-resizer {
+      position: absolute;
+      right: -2px;
+      top: 0;
+      width: 7px;
+      height: 100%;
+      cursor: col-resize;
+      z-index: 3;
+    }
+    .col-resizer::before {
+      content: '';
+      position: absolute;
+      right: 2px;
+      top: 20%;
+      width: 1px;
+      height: 60%;
+      background: #CBD5E1;
+    }
+
+    .row-resizer {
+      position: absolute;
+      left: 50%;
+      bottom: -2px;
+      transform: translateX(-50%);
+      width: 18px;
+      height: 6px;
+      cursor: row-resize;
+      z-index: 3;
+    }
+    .row-resizer::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 2px;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 2px;
+      border-radius: 999px;
+      background: #94A3B8;
+      opacity: .65;
+    }
+
+    .glass-header {
+      backdrop-filter: blur(10px);
+      background:
+        radial-gradient(880px 220px at 4% -160%, rgba(37,99,235,.16), transparent 58%),
+        radial-gradient(760px 220px at 96% -170%, rgba(16,185,129,.12), transparent 60%),
+        linear-gradient(180deg, rgba(255,255,255,.96), rgba(248,250,252,.95));
+      border-bottom: 1px solid rgba(148,163,184,.28);
+      box-shadow: 0 12px 26px rgba(15,23,42,.08);
+    }
+    .topbar-shell {
+      min-height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-shrink: 0;
+    }
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      background: linear-gradient(145deg, #2563EB, #1D4ED8);
+      border: 1px solid rgba(255,255,255,.32);
+      box-shadow: 0 8px 20px rgba(37,99,235,.28);
+    }
+    .brand-title {
+      font-size: 1.05rem;
+      line-height: 1.2;
+      font-weight: 700;
+      color: #0F172A;
+      letter-spacing: -.01em;
+      margin: 0;
+    }
+    .brand-subtitle {
+      margin: 1px 0 0;
+      font-size: .69rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: #64748B;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid rgba(148,163,184,.28);
+      background: rgba(255,255,255,.74);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 8px 20px rgba(15,23,42,.06);
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .header-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .01em;
+      transition: all .18s ease;
+      box-shadow: 0 1px 0 rgba(255,255,255,.7) inset;
+      white-space: nowrap;
+    }
+    .header-btn svg { width: 13px; height: 13px; }
+    .header-btn:focus-visible {
+      outline: 2px solid rgba(59,130,246,.35);
+      outline-offset: 2px;
+    }
+    .header-btn-quiet {
+      color: #334155;
+      background: linear-gradient(180deg, #FFFFFF, #F8FAFC);
+      border-color: rgba(148,163,184,.34);
+    }
+    .header-btn-quiet:hover {
+      color: #1D4ED8;
+      border-color: rgba(59,130,246,.42);
+      background: #EFF6FF;
+      transform: translateY(-1px);
+    }
+    .header-btn-success {
+      color: #fff;
+      border-color: #0F9F6E;
+      background: linear-gradient(180deg, #10B981, #059669);
+      box-shadow: 0 8px 16px rgba(5,150,105,.24);
+    }
+    .header-btn-success:hover { filter: brightness(1.03); transform: translateY(-1px); }
+    .header-btn-primary {
+      color: #fff;
+      border-color: #1D4ED8;
+      background: linear-gradient(180deg, #2563EB, #1D4ED8);
+      box-shadow: 0 8px 16px rgba(37,99,235,.24);
+    }
+    .header-btn-primary:hover { filter: brightness(1.03); transform: translateY(-1px); }
+    .header-btn-secondary {
+      color: #334155;
+      background: linear-gradient(180deg, #FFFFFF, #F8FAFC);
+      border-color: rgba(148,163,184,.38);
+    }
+    .header-btn-secondary:hover {
+      color: #0F172A;
+      border-color: rgba(71,85,105,.48);
+      background: #F8FAFC;
+      transform: translateY(-1px);
+    }
+    .header-btn.is-active {
+      color: #fff;
+      border-color: #1E40AF;
+      background: linear-gradient(180deg, #1D4ED8, #1E3A8A);
+      box-shadow: 0 10px 20px rgba(30,64,175,.3);
+    }
+    @media (max-width: 920px) {
+      .topbar-shell { min-height: 68px; padding-top: 8px; padding-bottom: 8px; }
+      .brand-subtitle { display: none; }
+      .header-actions { width: 100%; justify-content: flex-start; }
+      .header-btn { padding: 0 12px; }
+    }
+    .panel-surface {
+      border: 1px solid rgba(148,163,184,.28);
+      background:
+        radial-gradient(900px 260px at 10% -18%, rgba(92,140,176,.12), transparent 58%),
+        radial-gradient(860px 240px at 98% -20%, rgba(86,158,153,.10), transparent 56%),
+        linear-gradient(180deg, #FFFFFF, #F8FAFC);
+      box-shadow: 0 16px 40px rgba(15, 23, 42, .08);
+      border-radius: 18px;
+    }
+    .table-shell {
+      position: relative;
+      border: 1px solid rgba(148,163,184,.2);
+      border-radius: 16px;
+      background: linear-gradient(180deg, #FFFFFF, #F7FBFF);
+      box-shadow: 0 14px 28px rgba(15,23,42,.09);
+      overflow: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #94A3B8 transparent;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: auto;
+    }
+    .table-shell::before {
+      content: '';
+      position: sticky;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      display: block;
+      background: linear-gradient(90deg, rgba(37,99,235,.55), rgba(20,184,166,.45));
+      z-index: 8;
+      pointer-events: none;
+    }
+    .table-shell::-webkit-scrollbar { height: 8px; width: 8px; }
+    .table-shell::-webkit-scrollbar-track { background: transparent; border-radius: 999px; }
+    .table-shell::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #CBD5E1 0%, #94A3B8 100%);
+      border-radius: 999px;
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+    .table-shell:hover::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #94A3B8 0%, #64748B 100%);
+    }
+    .data-table {
+      border-spacing: 0;
+      min-width: max-content;
+      isolation: isolate;
+    }
+    .section-shell {
+      border: 1px solid rgba(148,163,184,.24);
+      border-radius: 18px;
+      background:
+        radial-gradient(600px 200px at 0% -20%, rgba(59,130,246,.09), transparent 58%),
+        linear-gradient(180deg, #FFFFFF, #F8FAFC);
+      box-shadow: 0 12px 30px rgba(15, 23, 42, .08);
+      overflow: visible;
+      transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+    }
+    .section-shell:hover {
+      transform: translateY(-1px);
+      border-color: rgba(59,130,246,.35);
+      box-shadow: 0 18px 34px rgba(15,23,42,.11);
+    }
+    .section-header-enhanced {
+      background: linear-gradient(90deg, rgba(248,250,252,.95), rgba(255,255,255,.95));
+    }
+    .section-header-enhanced:hover {
+      background: linear-gradient(90deg, rgba(239,246,255,.95), rgba(255,255,255,.95));
+    }
+    .toolbar-wrap {
+      position: relative;
+      z-index: 80;
+      border: 1px solid rgba(148,163,184,.26);
+      border-radius: 14px;
+      background:
+        radial-gradient(circle at top left, rgba(14,165,233,.08), transparent 35%),
+        rgba(255,255,255,.9);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 12px 28px rgba(15, 23, 42, .09);
+      padding: 10px 12px;
+    }
+    #lang-dropdown-wrapper {
+      position: relative;
+      z-index: 120;
+    }
+    #lang-dropdown {
+      z-index: 160;
+      border: 1px solid rgba(148, 163, 184, .24);
+      box-shadow: 0 24px 60px rgba(15, 23, 42, .18);
+    }
+    .add-column-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border-top: 1px solid rgba(226, 232, 240, .95);
+      background:
+        radial-gradient(circle at top left, rgba(14, 165, 233, .1), transparent 42%),
+        linear-gradient(135deg, rgba(248, 250, 252, .98), rgba(255, 255, 255, .98));
+    }
+    .add-column-copy {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      min-width: 0;
+    }
+    .add-column-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 42px;
+      height: 42px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #0f172a, #1d4ed8);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      box-shadow: 0 10px 20px rgba(37, 99, 235, .22);
+    }
+    .add-column-title {
+      margin: 0;
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .add-column-sub {
+      margin: 4px 0 0;
+      color: #64748b;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    .add-column-controls {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .add-column-input,
+    .add-column-select {
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid rgba(148, 163, 184, .35);
+      background: rgba(255, 255, 255, .96);
+      color: #0f172a;
+      font-size: 13px;
+      padding: 0 14px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 18px rgba(148, 163, 184, .08);
+      transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+    }
+    .add-column-input {
+      width: 220px;
+    }
+    .add-column-select {
+      min-width: 150px;
+    }
+    .add-column-input:focus,
+    .add-column-select:focus {
+      outline: none;
+      border-color: rgba(37, 99, 235, .55);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .14), 0 10px 22px rgba(37, 99, 235, .1);
+      transform: translateY(-1px);
+    }
+    .add-column-button {
+      height: 42px;
+      border: 0;
+      border-radius: 12px;
+      padding: 0 16px;
+      background: linear-gradient(135deg, #2563eb, #0f766e);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .01em;
+      box-shadow: 0 14px 24px rgba(37, 99, 235, .22);
+      transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+    }
+    .add-column-button:hover {
+      transform: translateY(-1px);
+      filter: saturate(1.05);
+      box-shadow: 0 18px 30px rgba(37, 99, 235, .26);
+    }
+    .add-column-button:active {
+      transform: translateY(0);
+    }
+    @media (max-width: 1024px) {
+      .add-column-panel {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .add-column-controls {
+        width: 100%;
+        justify-content: flex-start;
+      }
+    }
+    @media (max-width: 640px) {
+      .add-column-controls {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .add-column-input,
+      .add-column-select,
+      .add-column-button {
+        width: 100%;
+      }
+    }
+    .soft-card {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(148,163,184,.3);
+      border-radius: 16px;
+      background:
+        radial-gradient(300px 100px at 0% 0%, rgba(56,189,248,.10), transparent 62%),
+        linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.94));
+      box-shadow: 0 10px 24px rgba(15, 23, 42, .08);
+      transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+    .soft-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(59,130,246,.45);
+      box-shadow: 0 18px 34px rgba(15, 23, 42, .15);
+    }
+    .soft-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.68);
+    }
+    .stage-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+      box-shadow: 0 0 0 1px rgba(255,255,255,.65);
+    }
+    @media (max-width: 1024px) {
+      .dashboard-head { flex-direction: column; }
+      .dashboard-head-chip { white-space: normal; }
+      .chart-box { height: 220px; }
+    }
+    @media (max-width: 640px) {
+      .dashboard-controls { padding: 8px; }
+      .dashboard-filter-select { width: 100%; }
+      .dashboard-chart-card { padding: 12px; }
+      .chart-box { height: 205px; }
+    }
+
+    .data-table th {
+      position: sticky;
+      top: 0;
+      background: linear-gradient(180deg, rgba(236,253,255,.98), rgba(232,245,255,.96));
+      backdrop-filter: blur(6px);
+      z-index: 2;
+      border-bottom: 0;
+      box-shadow: inset 0 -1px 0 rgba(148,163,184,.22);
+      color: #334155;
+      font-weight: 700;
+      letter-spacing: .02em;
+    }
+    .data-table tbody tr {
+      transition: background .14s ease, box-shadow .14s ease;
+    }
+    .data-table td {
+      border-bottom: 0;
+      transition: background .14s ease;
+      vertical-align: middle;
+    }
+    .data-table tbody tr:nth-child(even) td {
+      background: rgba(247, 250, 253, 0.84);
+    }
+    .data-table tbody tr:nth-child(odd) td {
+      background: rgba(255, 255, 255, 0.96);
+    }
+    .data-table tbody tr:hover td {
+      background: #E6F4FF !important;
+    }
+    .data-table tbody tr:hover {
+      box-shadow: inset 0 1px 0 rgba(125,211,252,.4), inset 0 -1px 0 rgba(125,211,252,.4);
+    }
+    .data-table tbody tr:has(input:focus, select:focus) td {
+      background: #EAF7FF !important;
+    }
+    .data-table th.freeze-sr,
+    .data-table td.freeze-sr {
+      position: sticky;
+      left: 0;
+      z-index: 4;
+    }
+    .data-table th.freeze-actions,
+    .data-table td.freeze-actions {
+      position: sticky;
+      left: var(--sticky-sr, 56px);
+      z-index: 4;
+    }
+    .data-table th.freeze-main,
+    .data-table td.freeze-main {
+      position: sticky;
+      left: calc(var(--sticky-sr, 56px) + var(--sticky-actions, 108px));
+      z-index: 4;
+      box-shadow: 1px 0 0 rgba(203,213,225,.7);
+      transform: translateZ(0);
+      will-change: left;
+      backface-visibility: hidden;
+    }
+    .data-table th.freeze-sr,
+    .data-table th.freeze-actions,
+    .data-table th.freeze-main {
+      z-index: 6;
+      box-shadow: 1px 0 0 rgba(226,232,240,.9);
+    }
+    .data-table tbody tr:nth-child(odd) td.freeze-sr,
+    .data-table tbody tr:nth-child(odd) td.freeze-actions,
+    .data-table tbody tr:nth-child(odd) td.freeze-main {
+      background: rgba(255,255,255,.96);
+    }
+    .data-table tbody tr:nth-child(even) td.freeze-sr,
+    .data-table tbody tr:nth-child(even) td.freeze-actions,
+    .data-table tbody tr:nth-child(even) td.freeze-main {
+      background: rgba(248,250,252,.9);
+    }
+    .data-table tbody tr:hover td.freeze-sr,
+    .data-table tbody tr:hover td.freeze-actions,
+    .data-table tbody tr:hover td.freeze-main {
+      background: #E8F3FF !important;
+    }
+    .data-table th input[type="text"] {
+      font-weight: 700;
+      color: #334155;
+      letter-spacing: .01em;
+      border-radius: 8px;
+      padding: 2px 6px;
+    }
+    .data-table td input[type="text"],
+    .data-table td input[type="number"],
+    .data-table td input[type="date"],
+    .data-table td select {
+      min-height: 32px;
+      border: 0;
+      border-radius: 11px;
+      background: transparent;
+      padding: 0 10px;
+      box-shadow: none;
+    }
+    .data-table td input[type="number"] {
+      text-align: right;
+    }
+    .data-table td.freeze-main input[type="text"] {
+      font-weight: 600;
+      color: #0f172a;
+      background: #ffffff;
+    }
+    .row-serial {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 999px;
+      border: 1px solid #DBEAFE;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: .03em;
+    }
+
+    select, input[type="text"], input[type="number"], input[type="date"] {
+      transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+    }
+    select:focus, input[type="text"]:focus, input[type="number"]:focus, input[type="date"]:focus {
+      border-color: rgba(56,189,248,.9);
+      background: #ffffff;
+      box-shadow: 0 0 0 3px rgba(56,189,248,.16);
+    }
+
+    .managed-select-shell {
+      position: relative;
+      width: 100%;
+      min-width: 148px;
+    }
+    .managed-select-trigger {
+      width: 100%;
+      min-height: 32px;
+      border: 1px solid rgba(148,163,184,.35);
+      border-radius: 10px;
+      background: linear-gradient(180deg, rgba(255,255,255,.98), rgba(248,250,252,.95));
+      padding: 5px 9px;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 2px 7px rgba(15,23,42,.06);
+      transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+    .managed-select-trigger:hover {
+      border-color: rgba(96,165,250,.55);
+      background: #fff;
+    }
+    .managed-select-shell.open .managed-select-trigger {
+      border-color: #60A5FA;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(59,130,246,.14), inset 0 1px 0 rgba(255,255,255,.72);
+    }
+    .managed-select-text {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: left;
+    }
+    .managed-select-trigger.has-value .managed-select-text {
+      color: #1e293b;
+      font-weight: 700;
+    }
+    .managed-select-caret {
+      color: #64748b;
+      font-size: 10px;
+      transition: transform .16s ease, color .16s ease;
+      flex-shrink: 0;
+    }
+    .managed-select-shell.open .managed-select-caret {
+      transform: rotate(180deg);
+      color: #2563eb;
+    }
+    .managed-select-menu {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: auto;
+      z-index: 220;
+      display: none;
+      border: 1px solid rgba(148,163,184,.4);
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(255,255,255,.99), rgba(248,250,252,.97));
+      box-shadow: 0 14px 28px rgba(15,23,42,.16);
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+    }
+    .managed-select-shell.open .managed-select-menu {
+      display: block;
+    }
+    .managed-options-wrap {
+      max-height: 170px;
+      overflow: auto;
+      padding: 5px;
+      scrollbar-width: thin;
+      scrollbar-color: #94a3b8 #e2e8f0;
+    }
+    .managed-options-wrap::-webkit-scrollbar {
+      width: 8px;
+    }
+    .managed-options-wrap::-webkit-scrollbar-track {
+      background: #e2e8f0;
+      border-radius: 999px;
+    }
+    .managed-options-wrap::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #94a3b8, #64748b);
+      border-radius: 999px;
+      border: 1px solid #e2e8f0;
+    }
+    .managed-options-wrap::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(180deg, #64748b, #475569);
+    }
+    .managed-option,
+    .managed-action {
+      width: 100%;
+      height: 30px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      color: #334155;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 9px;
+      text-align: left;
+      transition: background .14s ease, color .14s ease;
+    }
+    .managed-option:hover,
+    .managed-action:hover {
+      background: #eff6ff;
+      color: #1e40af;
+    }
+    .managed-option.active {
+      background: #dbeafe;
+      color: #1e3a8a;
+      font-weight: 700;
+    }
+    .managed-option-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .managed-option-check {
+      font-size: 11px;
+      color: #2563eb;
+      flex-shrink: 0;
+    }
+    .managed-empty {
+      color: #94a3b8;
+      font-size: 11px;
+      text-align: center;
+      padding: 8px 8px 6px;
+    }
+    .managed-divider {
+      height: 1px;
+      background: rgba(203,213,225,.75);
+      margin: 0 7px;
+    }
+    .managed-actions-wrap {
+      padding: 5px;
+      display: grid;
+      gap: 2px;
+    }
+    .managed-action.add { color: #0f766e; }
+    .managed-action.edit { color: #0369a1; }
+    .managed-action.delete { color: #b91c1c; }
+    .managed-action .icon {
+      width: 14px;
+      text-align: center;
+      opacity: .78;
+      flex-shrink: 0;
+    }
+    .managed-action .label {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .managed-select-native {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+      left: -9999px;
+      top: -9999px;
+    }
+  </style>
+  </head>
+<body class="min-h-screen">
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<!--  TOP HEADER                                                 -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<header class="sticky top-0 z-50 glass-header shadow-sm">
+  <div class="max-w-[1600px] mx-auto px-4 topbar-shell">
+
+     <!-- Logo / Title -->
+     <div class="brand-wrap">
+       <div class="brand-icon" aria-hidden="true">
+         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+           <path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/><path d="M5 12h14"/>
+         </svg>
+       </div>
+       <div>
+         <p class="brand-title">Translation Seva</p>
+         <p class="brand-subtitle">Production Tracking Console</p>
+       </div>
+     </div>
+
+     <!-- Translation Seva Button -->
+     <a href="/D:/Translation/Personal%20Daily%20Update/worktracker/worktracker/index.html" class="header-btn header-btn-primary" style="text-decoration: none;">
+       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+         <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+         <polyline points="9 22 9 12 15 12 15 22"></polyline>
+       </svg>
+       My Daily tracker
+     </a>
+
+     <!-- Right Actions -->
+     <div class="header-actions">
+
+      <!-- Import -->
+      <button onclick="document.getElementById('file-import').click()"
+        class="header-btn header-btn-quiet">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+        Import
+      </button>
+      <input type="file" id="file-import" accept=".xlsx,.csv" class="hidden" onchange="handleImport(event)" />
+
+      <!-- Export Excel -->
+      <button onclick="handleExport()"
+        class="header-btn header-btn-success">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Export Excel
+      </button>
+
+      <!-- Dashboard Toggle -->
+      <button id="dashboard-toggle-btn" onclick="toggleDashboard()"
+        class="header-btn header-btn-primary">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+        </svg>
+        Dashboard
+      </button>
+
+      <button id="individual-track-record-btn" onclick="scrollToIndividualTrackRecord()"
+        class="header-btn header-btn-secondary">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M5 6h.01"/><path d="M5 12h.01"/><path d="M5 18h.01"/>
+        </svg>
+        Individual Track Record
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<!--  DASHBOARD PANEL                                            -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div id="dashboard-panel" class="hidden-panel border-b border-gray-200">
+  <div class="max-w-[1600px] mx-auto px-4 py-6">
+    <div class="panel-surface dashboard-shell p-5 md:p-6">
+    <div class="dashboard-head">
+      <div>
+        <p class="dashboard-eyebrow">Live Analytics</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="dashboard-title !mb-0">Translation Performance Dashboard</h2>
+          <button onclick="scrollToIndividualTrackRecord()"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-600 text-gray-700 bg-white border border-slate-200 rounded-lg hover:bg-gray-50 transition-colors shadow-sm">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M5 6h.01"/><path d="M5 12h.01"/><path d="M5 18h.01"/>
+            </svg>
+            Individual Track Record
+          </button>
+        </div>
+        <p class="dashboard-subtitle">Track real-time progress across languages, teams, and pipeline stages from one clean command center.</p>
+      </div>
+      <span class="dashboard-head-chip">Auto-updates from your table edits</span>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 mb-6" id="kpi-cards"></div>
+
+    <!-- Dashboard Controls -->
+    <div class="dashboard-controls">
+      <div class="flex flex-wrap items-center gap-1.5" id="dashboard-stage-tabs">
+        <button onclick="setDashboardStage('translationDone')" class="dashboard-stage-btn" data-stage="translationDone">Translation</button>
+        <button onclick="setDashboardStage('checkingPhase')" class="dashboard-stage-btn" data-stage="checkingPhase">Checking</button>
+        <button onclick="setDashboardStage('indesignPh1')" class="dashboard-stage-btn" data-stage="indesignPh1">InDesign Phase 1</button>
+        <button onclick="setDashboardStage('indesignPh2')" class="dashboard-stage-btn" data-stage="indesignPh2">InDesign Phase 2</button>
+        <button onclick="setDashboardStage('finalProofreading')" class="dashboard-stage-btn" data-stage="finalProofreading">Final Proof Reading</button>
+        <button onclick="setDashboardStage('finalIndesignUpdate')" class="dashboard-stage-btn" data-stage="finalIndesignUpdate">Final InDesign</button>
+        <button onclick="setDashboardStage('overall')" class="dashboard-stage-btn" data-stage="overall">Overall</button>
+      </div>
+      <select id="dashboard-language-filter" onchange="renderKPICards(); renderCharts();"
+        class="dashboard-filter-select">
+        <option value="">All Languages</option>
+      </select>
+    </div>
+    <div class="dashboard-legend flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mb-4">
+      <span class="inline-flex items-center gap-1.5"><span class="stage-dot" style="background:#8B5CF6"></span>Translation</span>
+      <span class="inline-flex items-center gap-1.5"><span class="stage-dot" style="background:#3B82F6"></span>Checking</span>
+      <span class="inline-flex items-center gap-1.5"><span class="stage-dot" style="background:#06B6D4"></span>InDesign Ph1</span>
+      <span class="inline-flex items-center gap-1.5"><span class="stage-dot" style="background:#0EA5A4"></span>InDesign Ph2</span>
+      <span class="inline-flex items-center gap-1.5"><span class="stage-dot" style="background:#F97316"></span>Proof Reading</span>
+      <span class="inline-flex items-center gap-1.5"><span class="stage-dot" style="background:#10B981"></span>Final InDesign</span>
+      <span class="inline-flex items-center gap-1.5"><span class="stage-dot" style="background:#475569"></span>Overall</span>
+    </div>
+    <!-- Charts -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 dashboard-chart-grid">
+      <div class="soft-card dashboard-chart-card">
+        <p class="chart-card-title" id="chart-stage-title">Stage Progress</p>
+        <div class="chart-box"><canvas id="chart-lang-progress"></canvas></div>
+      </div>
+      <div class="soft-card dashboard-chart-card">
+        <p class="chart-card-title">Completion Overview</p>
+        <div class="chart-box"><canvas id="chart-completion-pie"></canvas></div>
+      </div>
+      <div class="soft-card dashboard-chart-card">
+        <p class="chart-card-title">Translator Workload</p>
+        <div class="chart-box"><canvas id="chart-translator"></canvas></div>
+      </div>
+      <div class="soft-card dashboard-chart-card">
+        <p class="chart-card-title">Designer Productivity</p>
+        <div class="chart-box"><canvas id="chart-designer"></canvas></div>
+      </div>
+      <div class="soft-card dashboard-chart-card">
+        <p class="chart-card-title">Pending Work Comparison</p>
+        <div class="chart-box"><canvas id="chart-pending"></canvas></div>
+      </div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<!--  SEARCH / FILTER BAR                                        -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center gap-3 toolbar-wrap mt-3 sticky top-14 z-40">
+
+  <!-- Search -->
+  <div class="relative flex-1 min-w-[180px] max-w-xs">
+    <svg class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input type="text" id="search-input" placeholder="Search books"
+      class="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white shadow-sm"
+      oninput="applyFiltersDebounced()" />
+  </div>
+
+  <!-- Filter Translator -->
+  <select id="filter-translator" onchange="applyFilters()"
+    class="text-xs border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white text-gray-700 shadow-sm">
+    <option value="">All Translators</option>
+  </select>
+
+  <!-- Filter Designer -->
+  <select id="filter-designer" onchange="applyFilters()"
+    class="text-xs border border-slate-200 rounded-xl px-2.5 py-2 focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white text-gray-700 shadow-sm">
+    <option value="">All Designers</option>
+  </select>
+
+  <!-- Languages Dropdown -->
+  <div class="relative ml-auto" id="lang-dropdown-wrapper">
+    <button onclick="toggleLangDropdown()"
+      class="inline-flex items-center gap-2 px-3 py-2 text-xs font-500 text-gray-700 bg-white border border-slate-200 rounded-xl hover:border-blue-300 hover:text-blue-600 transition-colors shadow-sm">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+      </svg>
+      Languages
+      <svg id="lang-chevron" class="chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"/>
+      </svg>
+    </button>
+
+    <div id="lang-dropdown" class="hidden absolute right-0 top-full mt-2 z-50 bg-white border border-gray-200 rounded-2xl shadow-xl w-64 overflow-hidden">
+      <div class="px-4 py-3 border-b border-gray-100">
+        <p class="text-xs font-700 text-gray-700 uppercase tracking-wide">Manage Languages</p>
+      </div>
+      <div id="lang-list" class="max-h-52 overflow-y-auto py-1 smooth-scrollbar"></div>
+      <div class="px-4 py-3 border-t border-gray-100 bg-gray-50">
+        <p class="text-xs font-600 text-gray-600 mb-2">Add New Language</p>
+        <div class="flex gap-1.5">
+          <input type="text" id="new-lang-input" placeholder="e.g. Tamil, Gujaratiâ€¦"
+            class="flex-1 text-xs border border-gray-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-blue-400 bg-white"
+            onkeydown="if(event.key==='Enter') addLanguage()" />
+          <button onclick="addLanguage()"
+            class="px-2.5 py-1.5 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 transition-colors font-500">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<!--  LANGUAGE GROUPS CONTAINER                                  -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<main class="max-w-[1600px] mx-auto px-4 pb-10 space-y-4" id="groups-container" style="margin-top: 1.5rem;"></main>
+
+<!-- Toast Container -->
+<div id="toast-container"></div>
+
+<!-- App Modal -->
+<div id="app-modal-backdrop" class="app-modal-backdrop hidden" aria-hidden="true">
+  <div class="app-modal" role="dialog" aria-modal="true" aria-labelledby="app-modal-title">
+    <div class="app-modal-head">
+      <div class="app-modal-title-wrap">
+        <span id="app-modal-icon" class="app-modal-icon" aria-hidden="true">i</span>
+        <div>
+          <p id="app-modal-title" class="app-modal-title">Confirm Action</p>
+          <p id="app-modal-subtitle" class="app-modal-subtitle">Please review this action before continuing.</p>
+        </div>
+      </div>
+      <button id="app-modal-close" class="app-modal-close" type="button" aria-label="Close dialog">×</button>
+    </div>
+    <div class="app-modal-body">
+      <p id="app-modal-message" class="app-modal-msg"></p>
+      <input id="app-modal-input" class="app-modal-input hidden" type="text" />
+      <div id="app-modal-checklist" class="app-modal-checklist hidden"></div>
+    </div>
+    <div class="app-modal-foot">
+      <p class="app-modal-hint">Use Tab to move, Enter to confirm, Esc to cancel</p>
+      <div class="app-modal-actions">
+        <button id="app-modal-cancel" class="app-modal-btn" type="button">Cancel</button>
+        <button id="app-modal-confirm" class="app-modal-btn primary" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<!--  JAVASCRIPT                                                 -->
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<script>
+// â”€â”€â”€ Constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const STORAGE_KEY   = 'translation-seva-data-v2';
+const HEADER_KEY    = 'translation-seva-headers-v1';
+const COLUMN_ORDER_KEY = 'translation-seva-column-order-v1';
+const COLUMN_WIDTHS_KEY = 'translation-seva-column-widths-v1';
+const ROW_HEIGHTS_KEY = 'translation-seva-row-heights-v1';
+const SCHEMA_SHEET_NAME = '__TS_SCHEMA__';
+const LANG_COLORS   = ['#F97316','#8B5CF6','#10B981','#3B82F6','#EF4444','#F59E0B','#EC4899','#14B8A6','#6366F1','#84CC16'];
+
+const DEFAULT_HEADERS = {
+  bookName: 'Book Name', totalPages: 'Total Pages', translationDone: 'Translation Done',
+  translator: 'Translator', checkingPhase: 'Checking Phase', checker: 'Checker',
+  indesignPh1: 'InDesign Ph.1', ph1Percent: 'Ph.1 %', designer: 'Designer',
+  indesignPh2: 'InDesign Ph.2', indesignPh2Percent: 'InDesign Ph.2 %', designerAfterPh2Percent: 'Designer (After Ph.2 %)', finalProofreading: 'Final Proofread', finalProofreadingPercent: 'Proofread %',
+  finalIndesignUpdate: 'InDesign Final Phase Pages', finalPercent: 'InDesign Final Phase %', designerAfterFinalPercent: 'Designer (After Final %)', overallPercent: 'Overall %',
+};
+const DEFAULT_FIXED_COLUMN_ORDER = ['bookName','totalPages','translationDone','translator','checkingPhase','checker','indesignPh1','ph1Percent','designer','indesignPh2','indesignPh2Percent','designerAfterPh2Percent','finalProofreading','finalProofreadingPercent','finalIndesignUpdate','finalPercent','designerAfterFinalPercent','overallPercent'];
+
+const SAMPLE_DATA = [
+  { id:'lang-hindi', language:'Hindi', color:'#F97316', customColumns:[], rows:[
+    { id:'hi-001', bookName:'Ramcharitmanas Vol.1', totalPages:320, translationDone:320, translator:'Arjun Sharma', checkingPhase:310, checker:'Priya Nair', indesignPh1:290, designer:'Rahul Verma', indesignPh2:260, finalProofreading:250, finalIndesignUpdate:240 },
+    { id:'hi-002', bookName:'Bhagavad Gita Commentary', totalPages:480, translationDone:480, translator:'Meera Joshi', checkingPhase:460, checker:'Sunita Rao', indesignPh1:420, designer:'Deepak Kumar', indesignPh2:380, finalProofreading:360, finalIndesignUpdate:340 },
+    { id:'hi-003', bookName:'Panchatantra Stories', totalPages:210, translationDone:200, translator:'Vikram Singh', checkingPhase:190, checker:'Anita Gupta', indesignPh1:170, designer:'Rahul Verma', indesignPh2:140, finalProofreading:120, finalIndesignUpdate:100 },
+    { id:'hi-004', bookName:'Upanishads Essence', totalPages:560, translationDone:520, translator:'Arjun Sharma', checkingPhase:490, checker:'Priya Nair', indesignPh1:440, designer:'Neha Patel', indesignPh2:380, finalProofreading:320, finalIndesignUpdate:280 },
+    { id:'hi-005', bookName:'Vedic Mathematics', totalPages:180, translationDone:180, translator:'Ravi Tiwari', checkingPhase:180, checker:'Sunita Rao', indesignPh1:180, designer:'Deepak Kumar', indesignPh2:180, finalProofreading:180, finalIndesignUpdate:180 },
+    { id:'hi-006', bookName:'Yoga Sutras of Patanjali', totalPages:240, translationDone:230, translator:'Meera Joshi', checkingPhase:215, checker:'Anita Gupta', indesignPh1:190, designer:'Neha Patel', indesignPh2:160, finalProofreading:130, finalIndesignUpdate:110 },
+  ]},
+  { id:'lang-marathi', language:'Marathi', color:'#8B5CF6', customColumns:[], rows:[
+    { id:'mr-001', bookName:'Dnyaneshwari Abridged', totalPages:400, translationDone:400, translator:'Suresh Kulkarni', checkingPhase:385, checker:'Kavita Desai', indesignPh1:360, designer:'Amit Joshi', indesignPh2:330, finalProofreading:310, finalIndesignUpdate:295 },
+    { id:'mr-002', bookName:'Tukaram Gatha Vol.2', totalPages:290, translationDone:280, translator:'Anand Pawar', checkingPhase:265, checker:'Rekha Shinde', indesignPh1:240, designer:'Priti Patil', indesignPh2:200, finalProofreading:180, finalIndesignUpdate:155 },
+    { id:'mr-003', bookName:'Shivaji Maharaj Chronicles', totalPages:510, translationDone:490, translator:'Suresh Kulkarni', checkingPhase:470, checker:'Kavita Desai', indesignPh1:430, designer:'Amit Joshi', indesignPh2:370, finalProofreading:300, finalIndesignUpdate:250 },
+    { id:'mr-004', bookName:'Marathi Lokgeet Collection', totalPages:160, translationDone:160, translator:'Nirmala Bhosle', checkingPhase:160, checker:'Rekha Shinde', indesignPh1:160, designer:'Priti Patil', indesignPh2:160, finalProofreading:160, finalIndesignUpdate:160 },
+    { id:'mr-005', bookName:'Sant Eknath Charitra', totalPages:350, translationDone:320, translator:'Anand Pawar', checkingPhase:290, checker:'Kavita Desai', indesignPh1:250, designer:'Amit Joshi', indesignPh2:200, finalProofreading:160, finalIndesignUpdate:120 },
+  ]},
+  { id:'lang-bengali', language:'Bengali', color:'#10B981', customColumns:[], rows:[
+    { id:'bn-001', bookName:'Gitanjali Modern Edition', totalPages:220, translationDone:220, translator:'Dipankar Bose', checkingPhase:215, checker:'Sudha Chatterjee', indesignPh1:210, designer:'Ratan Das', indesignPh2:205, finalProofreading:200, finalIndesignUpdate:198 },
+    { id:'bn-002', bookName:'Feluda Samagra Vol.3', totalPages:380, translationDone:360, translator:'Arnab Ghosh', checkingPhase:340, checker:'Mita Sen', indesignPh1:310, designer:'Kamalika Roy', indesignPh2:270, finalProofreading:230, finalIndesignUpdate:195 },
+    { id:'bn-003', bookName:'Rabindra Rachanabali Pt.5', totalPages:620, translationDone:580, translator:'Dipankar Bose', checkingPhase:540, checker:'Sudha Chatterjee', indesignPh1:490, designer:'Ratan Das', indesignPh2:420, finalProofreading:350, finalIndesignUpdate:290 },
+    { id:'bn-004', bookName:'Bankimchandra Omnibus', totalPages:440, translationDone:420, translator:'Priya Bandyopadhyay', checkingPhase:400, checker:'Mita Sen', indesignPh1:370, designer:'Kamalika Roy', indesignPh2:320, finalProofreading:270, finalIndesignUpdate:220 },
+    { id:'bn-005', bookName:'Sukumar Ray Collected Works', totalPages:190, translationDone:190, translator:'Arnab Ghosh', checkingPhase:190, checker:'Sudha Chatterjee', indesignPh1:190, designer:'Ratan Das', indesignPh2:190, finalProofreading:190, finalIndesignUpdate:190 },
+    { id:'bn-006', bookName:'Mahabharata Bengali Retelling', totalPages:750, translationDone:680, translator:'Priya Bandyopadhyay', checkingPhase:610, checker:'Mita Sen', indesignPh1:520, designer:'Kamalika Roy', indesignPh2:420, finalProofreading:320, finalIndesignUpdate:240 },
+  ]},
+];
+
+// â”€â”€â”€ State â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+let groups = [];
+let columnHeaders = { ...DEFAULT_HEADERS };
+let columnOrder = [...DEFAULT_FIXED_COLUMN_ORDER];
+let columnWidths = {};
+let rowHeights = {};
+let collapsedGroups = {};
+let dashboardOpen = false;
+let dashboardStage = 'translationDone';
+let charts = {};
+let chartThemeApplied = false;
+let idCounter = Date.now();
+const modalState = { resolve: null, keyHandler: null, prevFocused: null };
+let filterDebounceTimer = null;
+let saveDebounceTimer = null;
+let chartsRenderQueued = false;
+let phaseBreakdownCollapsed = {};
+const STAGE_CONFIG = [
+  { id: 'translationDone', label: 'Translation' },
+  { id: 'checkingPhase', label: 'Checking' },
+  { id: 'indesignPh1', label: 'InDesign Phase 1' },
+  { id: 'indesignPh2', label: 'InDesign Phase 2' },
+  { id: 'finalProofreading', label: 'Final Proof Reading' },
+  { id: 'finalIndesignUpdate', label: 'Final InDesign' },
+];
+const TOTAL_PAGE_SOURCE_FIELDS = ['translationDone', 'checkingPhase', 'indesignPh1', 'indesignPh2', 'finalProofreading', 'finalIndesignUpdate'];
+
+function uid(prefix) { return `${prefix}-${++idCounter}`; }
+function normalizeLabel(value) {
+  return String(value || '').toLowerCase().trim().replace(/\s+/g, ' ');
+}
+function toSafeSheetName(name) {
+  const cleaned = String(name || '')
+    .replace(/[\\/?*\[\]:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return (cleaned || 'Sheet').slice(0, 31);
+}
+function getSheetBaseName(sheetName) {
+  return String(sheetName || '').replace(/\s\(\d+\)\s*$/, '').trim();
+}
+function isMetadataSheet(sheetName) {
+  const normalized = normalizeLabel(sheetName);
+  return normalized === normalizeLabel(SCHEMA_SHEET_NAME) || normalized === 'summary' || normalized === 'summary dashboard';
+}
+function toNonNegativeNumber(value) {
+  return Math.max(0, Number(value) || 0);
+}
+function computeRowTotalPages(row) {
+  if (!row) return 0;
+  return TOTAL_PAGE_SOURCE_FIELDS.reduce((sum, field) => sum + toNonNegativeNumber(row[field]), 0);
+}
+function syncRowTotalPages(row) {
+  if (!row) return 0;
+  const total = computeRowTotalPages(row);
+  row.totalPages = total;
+  return total;
+}
+function syncGroupTotalPages(group) {
+  if (!group?.rows?.length) return;
+  group.rows.forEach(syncRowTotalPages);
+}
+function syncAllTotalPages() {
+  groups.forEach(syncGroupTotalPages);
+}
+
+// â”€â”€â”€ Formulas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function ph1Percent(row) {
+  const total = Number(row.totalPages) || 0;
+  if (total <= 0) return 0;
+  const translationDone = Math.max(0, Math.min(total, Number(row.translationDone) || 0));
+  const checkingPhase = Math.max(0, Math.min(total, Number(row.checkingPhase) || 0));
+  const indesignPh1 = Math.max(0, Math.min(total, Number(row.indesignPh1) || 0));
+  const combinedProgress = translationDone + checkingPhase + indesignPh1;
+  return Math.round((combinedProgress / (total * 3)) * 100);
+}
+function stagePercent(row, field) {
+  const total = Number(row.totalPages) || 0;
+  if (total <= 0) return 0;
+  const done = Math.max(0, Math.min(total, Number(row[field]) || 0));
+  return Math.round((done / total) * 100);
+}
+function stageCompletedPages(row, field) {
+  const total = Math.max(0, Number(row.totalPages) || 0);
+  const done = Math.max(0, Number(row[field]) || 0);
+  return Math.min(total, done);
+}
+function stageBreakdownForRows(rows) {
+  const totalPages = rows.reduce((sum, row) => sum + Math.max(0, Number(row.totalPages) || 0), 0);
+  return STAGE_CONFIG.map(stage => {
+    const completedPages = rows.reduce((sum, row) => sum + stageCompletedPages(row, stage.id), 0);
+    const pendingPages = Math.max(0, totalPages - completedPages);
+    const percent = totalPages > 0 ? Math.round((completedPages / totalPages) * 100) : 0;
+    return { ...stage, totalPages, completedPages, pendingPages, percent };
+  });
+}
+function overallPercent(row) {
+  const total = Number(row.totalPages) || 0;
+  if (total <= 0) return 0;
+  const translationDone = Math.max(0, Math.min(total, Number(row.translationDone) || 0));
+  const checkingPhase = Math.max(0, Math.min(total, Number(row.checkingPhase) || 0));
+  const indesignPh1 = Math.max(0, Math.min(total, Number(row.indesignPh1) || 0));
+  const indesignPh2 = Math.max(0, Math.min(total, Number(row.indesignPh2) || 0));
+  const finalProofreading = Math.max(0, Math.min(total, Number(row.finalProofreading) || 0));
+  const combined = translationDone + checkingPhase + indesignPh1 + indesignPh2 + finalProofreading;
+  return Math.round((combined / (total * 5)) * 100);
+}
+function finalPercent(row) {
+  const total = Math.max(0, Number(row.totalPages) || 0);
+  if (total <= 0) return 0;
+  return Math.round((stageCompletedPages(row, 'finalIndesignUpdate') / total) * 100);
+}
+function pendingWork(row)  { return Math.max(0, (Number(row.totalPages) || 0) - stageCompletedPages(row, 'finalIndesignUpdate')); }
+function getOrderedFixedColumns() {
+  return columnOrder.filter(k => Object.prototype.hasOwnProperty.call(columnHeaders, k));
+}
+
+function enforcePhaseTwoBeforeProofread(order) {
+  const current = Array.isArray(order) ? [...order] : [];
+  const moveBefore = (key, targetKey) => {
+    const from = current.indexOf(key);
+    const target = current.indexOf(targetKey);
+    if (from === -1 || target === -1 || from < target) return;
+    current.splice(from, 1);
+    const nextTarget = current.indexOf(targetKey);
+    current.splice(nextTarget, 0, key);
+  };
+
+  moveBefore('indesignPh2', 'finalProofreading');
+  moveBefore('indesignPh2Percent', 'finalProofreading');
+  moveBefore('indesignPh2Percent', 'finalProofreadingPercent');
+  moveBefore('designerAfterPh2Percent', 'finalProofreading');
+  moveBefore('designerAfterPh2Percent', 'finalProofreadingPercent');
+  moveBefore('finalProofreading', 'finalIndesignUpdate');
+  moveBefore('finalProofreadingPercent', 'finalIndesignUpdate');
+  moveBefore('finalIndesignUpdate', 'finalPercent');
+  moveBefore('designerAfterFinalPercent', 'overallPercent');
+  moveBefore('finalPercent', 'overallPercent');
+
+  // Ensure exact adjacency: Final InDesign Update right after Proofread %
+  const proofPctIdx = current.indexOf('finalProofreadingPercent');
+  const finalUpdateIdx = current.indexOf('finalIndesignUpdate');
+  if (proofPctIdx !== -1 && finalUpdateIdx !== -1 && finalUpdateIdx !== proofPctIdx + 1) {
+    current.splice(finalUpdateIdx, 1);
+    const nextProofIdx = current.indexOf('finalProofreadingPercent');
+    current.splice(nextProofIdx + 1, 0, 'finalIndesignUpdate');
+  }
+
+  // Keep Final % right after Final InDesign Update
+  const finalUpdateIdx2 = current.indexOf('finalIndesignUpdate');
+  const finalPctIdx = current.indexOf('finalPercent');
+  if (finalUpdateIdx2 !== -1 && finalPctIdx !== -1 && finalPctIdx !== finalUpdateIdx2 + 1) {
+    current.splice(finalPctIdx, 1);
+    const nextFinalUpdateIdx = current.indexOf('finalIndesignUpdate');
+    current.splice(nextFinalUpdateIdx + 1, 0, 'finalPercent');
+  }
+
+  // Keep Designer (After Ph.2 %) right after InDesign Ph.2 %
+  const ph2PctIdx = current.indexOf('indesignPh2Percent');
+  const designerAfterPh2Idx = current.indexOf('designerAfterPh2Percent');
+  if (ph2PctIdx !== -1 && designerAfterPh2Idx !== -1 && designerAfterPh2Idx !== ph2PctIdx + 1) {
+    current.splice(designerAfterPh2Idx, 1);
+    const nextPh2PctIdx = current.indexOf('indesignPh2Percent');
+    current.splice(nextPh2PctIdx + 1, 0, 'designerAfterPh2Percent');
+  }
+
+  // Keep Designer (After Final %) right after Final %
+  const finalPctIdx2 = current.indexOf('finalPercent');
+  const designerAfterFinalIdx = current.indexOf('designerAfterFinalPercent');
+  if (finalPctIdx2 !== -1 && designerAfterFinalIdx !== -1 && designerAfterFinalIdx !== finalPctIdx2 + 1) {
+    current.splice(designerAfterFinalIdx, 1);
+    const nextFinalPctIdx = current.indexOf('finalPercent');
+    current.splice(nextFinalPctIdx + 1, 0, 'designerAfterFinalPercent');
+  }
+  return current;
+}
+
+function normalizeColLabel(label) {
+  return String(label || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function isDuplicateComputedCustomColumn(label) {
+  const normalized = normalizeColLabel(label);
+  if (!normalized) return false;
+  const defaultHeaderSet = new Set([
+    ...Object.keys(DEFAULT_HEADERS).map(k => normalizeColLabel(k)),
+    ...Object.values(DEFAULT_HEADERS).map(v => normalizeColLabel(v)),
+    'ph1', 'final', 'overall', 'overallpercentage', 'proofread', 'proofreading',
+  ]);
+  return defaultHeaderSet.has(normalized);
+}
+
+function removeDuplicateComputedCustomColumns(sourceGroups) {
+  if (!Array.isArray(sourceGroups)) return sourceGroups;
+  return sourceGroups.map(group => {
+    const customColumns = group.customColumns || [];
+    const duplicateIds = customColumns
+      .filter(col => isDuplicateComputedCustomColumn(col.label))
+      .map(col => col.id);
+
+    if (!duplicateIds.length) return group;
+
+    const duplicateIdSet = new Set(duplicateIds);
+    const nextRows = (group.rows || []).map(row => {
+      const nextRow = { ...row };
+      duplicateIds.forEach(id => { delete nextRow[id]; });
+      return nextRow;
+    });
+
+    return {
+      ...group,
+      customColumns: customColumns.filter(col => !duplicateIdSet.has(col.id)),
+      rows: nextRows,
+    };
+  });
+}
+
+function moveFixedColumn(columnKey, direction) {
+  const idx = columnOrder.indexOf(columnKey);
+  if (idx === -1) return;
+  const target = direction === 'left' ? idx - 1 : idx + 1;
+  if (target < 0 || target >= columnOrder.length) return;
+  [columnOrder[idx], columnOrder[target]] = [columnOrder[target], columnOrder[idx]];
+  saveData();
+  renderAll();
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+}
+function moveCustomColumn(groupId, colId, direction) {
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const cols = g.customColumns || [];
+  const idx = cols.findIndex(c => c.id === colId);
+  if (idx === -1) return;
+  const target = direction === 'left' ? idx - 1 : idx + 1;
+  if (target < 0 || target >= cols.length) return;
+  [cols[idx], cols[target]] = [cols[target], cols[idx]];
+  g.customColumns = cols;
+  saveData();
+  renderGroup(g);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+}
+function setDashboardStage(stage) {
+  dashboardStage = stage;
+  document.querySelectorAll('.dashboard-stage-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.stage === stage);
+  });
+  renderCharts();
+}
+
+function getColWidth(colKey, fallback = 120) {
+  const v = Number(columnWidths[colKey]);
+  return Number.isFinite(v) && v >= 70 ? v : fallback;
+}
+
+function refreshStickyOffsets() {
+  const srWidth = getColWidth('sr_no', 56);
+  const actionsWidth = getColWidth('actions', 108);
+  document.querySelectorAll('.table-shell').forEach(shell => {
+    shell.style.setProperty('--sticky-sr', `${srWidth}px`);
+    shell.style.setProperty('--sticky-actions', `${actionsWidth}px`);
+  });
+}
+
+function startResize(colKey, event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const startX = event.clientX;
+  const startWidth = getColWidth(colKey, 120);
+  const onMove = (e) => {
+    const next = Math.max(70, startWidth + (e.clientX - startX));
+    columnWidths[colKey] = next;
+    document.querySelectorAll(`[data-col-key="${colKey}"]`).forEach(el => {
+      el.style.width = `${next}px`;
+      el.style.minWidth = `${next}px`;
+    });
+    if (colKey === 'sr_no' || colKey === 'actions') refreshStickyOffsets();
+  };
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+    saveData();
+    if (colKey === 'sr_no' || colKey === 'actions') refreshStickyOffsets();
+  };
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+}
+
+function getRowHeight(rowId, fallback = 34) {
+  const v = Number(rowHeights[rowId]);
+  return Number.isFinite(v) && v >= 28 ? v : fallback;
+}
+
+function startRowResize(rowId, event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const startY = event.clientY;
+  const startHeight = getRowHeight(rowId, 34);
+  const onMove = (e) => {
+    const next = Math.max(28, Math.min(180, startHeight + (e.clientY - startY)));
+    rowHeights[rowId] = next;
+    document.querySelectorAll(`tr[data-row-id="${rowId}"]`).forEach(el => {
+      el.style.height = `${next}px`;
+      el.style.minHeight = `${next}px`;
+    });
+  };
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+    saveData();
+  };
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+}
+
+// â”€â”€â”€ Persistence â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(groups));
+    localStorage.setItem(HEADER_KEY, JSON.stringify(columnHeaders));
+    localStorage.setItem(COLUMN_ORDER_KEY, JSON.stringify(columnOrder));
+    localStorage.setItem(COLUMN_WIDTHS_KEY, JSON.stringify(columnWidths));
+    localStorage.setItem(ROW_HEIGHTS_KEY, JSON.stringify(rowHeights));
+  } catch(e) {}
+  refreshOpenPanels();
+}
+
+function saveDataDebounced(delay = 180) {
+  if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+  saveDebounceTimer = setTimeout(() => {
+    saveData();
+    saveDebounceTimer = null;
+  }, delay);
+}
+
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    const savedH = localStorage.getItem(HEADER_KEY);
+    const savedOrder = localStorage.getItem(COLUMN_ORDER_KEY);
+    const savedWidths = localStorage.getItem(COLUMN_WIDTHS_KEY);
+    const savedRowHeights = localStorage.getItem(ROW_HEIGHTS_KEY);
+    groups = saved ? JSON.parse(saved) : JSON.parse(JSON.stringify(SAMPLE_DATA));
+    groups = removeDuplicateComputedCustomColumns(groups);
+    columnHeaders = { ...DEFAULT_HEADERS, ...(savedH ? JSON.parse(savedH) : {}) };
+    if (savedOrder) {
+      const parsed = JSON.parse(savedOrder);
+      if (Array.isArray(parsed)) {
+        const valid = DEFAULT_FIXED_COLUMN_ORDER.filter(k => parsed.includes(k));
+        const missing = DEFAULT_FIXED_COLUMN_ORDER.filter(k => !parsed.includes(k));
+        columnOrder = [...valid, ...missing];
+      }
+    }
+    columnOrder = enforcePhaseTwoBeforeProofread(columnOrder.length ? columnOrder : [...DEFAULT_FIXED_COLUMN_ORDER]);
+    columnWidths = savedWidths ? JSON.parse(savedWidths) : {};
+    rowHeights = savedRowHeights ? JSON.parse(savedRowHeights) : {};
+  } catch(e) {
+    groups = JSON.parse(JSON.stringify(SAMPLE_DATA));
+    columnHeaders = { ...DEFAULT_HEADERS };
+    columnOrder = enforcePhaseTwoBeforeProofread([...DEFAULT_FIXED_COLUMN_ORDER]);
+    columnWidths = {};
+    rowHeights = {};
+  }
+}
+
+// â”€â”€â”€ Toast â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function showToast(msg, type = 'success') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+function getFocusableIn(node) {
+  return [...node.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+    .filter(el => !el.hasAttribute('disabled') && !el.classList.contains('hidden'));
+}
+
+function closeAppModal(confirmed) {
+  const backdrop = document.getElementById('app-modal-backdrop');
+  const input = document.getElementById('app-modal-input');
+  const checklist = document.getElementById('app-modal-checklist');
+  if (!backdrop || !modalState.resolve) return;
+
+  const value = input ? input.value : '';
+  const selectedValues = checklist
+    ? [...checklist.querySelectorAll('input[type="checkbox"]:checked')].map(el => String(el.value || '').trim()).filter(Boolean)
+    : [];
+  const resolve = modalState.resolve;
+  modalState.resolve = null;
+
+  backdrop.classList.add('hidden');
+  backdrop.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('modal-open');
+
+  if (modalState.keyHandler) {
+    document.removeEventListener('keydown', modalState.keyHandler);
+    modalState.keyHandler = null;
+  }
+
+  if (modalState.prevFocused && typeof modalState.prevFocused.focus === 'function') {
+    modalState.prevFocused.focus();
+  }
+  modalState.prevFocused = null;
+
+  resolve({ confirmed, value, selectedValues });
+}
+
+function openAppModal({
+  title = 'Confirm Action',
+  message = '',
+  mode = 'confirm',
+  checklistItems = [],
+  defaultSelected = [],
+  confirmText = 'Confirm',
+  cancelText = 'Cancel',
+  defaultValue = '',
+  danger = false,
+}) {
+  const backdrop = document.getElementById('app-modal-backdrop');
+  const titleEl = document.getElementById('app-modal-title');
+  const subtitleEl = document.getElementById('app-modal-subtitle');
+  const iconEl = document.getElementById('app-modal-icon');
+  const messageEl = document.getElementById('app-modal-message');
+  const inputEl = document.getElementById('app-modal-input');
+  const checklistEl = document.getElementById('app-modal-checklist');
+  const closeBtn = document.getElementById('app-modal-close');
+  const cancelBtn = document.getElementById('app-modal-cancel');
+  const confirmBtn = document.getElementById('app-modal-confirm');
+  const modalEl = backdrop.querySelector('.app-modal');
+
+  if (!backdrop || !titleEl || !subtitleEl || !iconEl || !messageEl || !inputEl || !checklistEl || !closeBtn || !cancelBtn || !confirmBtn || !modalEl) {
+    return Promise.resolve({ confirmed: false, value: '' });
+  }
+
+  modalState.prevFocused = document.activeElement;
+  titleEl.textContent = title;
+  subtitleEl.textContent = danger
+    ? 'This is permanent and cannot be undone.'
+    : (mode === 'prompt' ? 'Provide the details and continue.' : 'Please review this action before continuing.');
+  iconEl.textContent = danger ? '!' : 'i';
+  iconEl.classList.toggle('danger', danger);
+  modalEl.classList.toggle('danger', danger);
+  messageEl.textContent = message;
+  messageEl.classList.toggle('danger', danger);
+  inputEl.value = defaultValue || '';
+  inputEl.classList.toggle('hidden', mode !== 'prompt');
+  checklistEl.classList.toggle('hidden', mode !== 'multiselect');
+  checklistEl.innerHTML = '';
+  if (mode === 'multiselect') {
+    const selectedSet = new Set((defaultSelected || []).map(v => String(v || '').trim()));
+    checklistEl.innerHTML = (checklistItems || []).map(item => {
+      const value = String(item || '').trim();
+      const checked = selectedSet.has(value) ? 'checked' : '';
+      return `<label class="app-modal-check-item"><input type="checkbox" value="${escapeHtml(value)}" ${checked}><span>${escapeHtml(value)}</span></label>`;
+    }).join('');
+  }
+  cancelBtn.textContent = cancelText;
+  confirmBtn.textContent = confirmText;
+  confirmBtn.className = `app-modal-btn ${danger ? 'danger' : 'primary'}`;
+
+  backdrop.classList.remove('hidden');
+  backdrop.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('modal-open');
+
+  return new Promise(resolve => {
+    modalState.resolve = resolve;
+
+    closeBtn.onclick = () => closeAppModal(false);
+    cancelBtn.onclick = () => closeAppModal(false);
+    confirmBtn.onclick = () => closeAppModal(true);
+    backdrop.onclick = (e) => {
+      if (e.target === backdrop) closeAppModal(false);
+    };
+
+    const keyHandler = (e) => {
+      if (backdrop.classList.contains('hidden')) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeAppModal(false);
+        return;
+      }
+
+      const focusable = getFocusableIn(backdrop);
+      if (e.key === 'Tab' && focusable.length > 0) {
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey && active === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+
+      if (e.key === 'Enter' && document.activeElement !== cancelBtn) {
+        e.preventDefault();
+        closeAppModal(true);
+      }
+    };
+
+    modalState.keyHandler = keyHandler;
+    document.addEventListener('keydown', keyHandler);
+
+    setTimeout(() => {
+      if (mode === 'prompt') {
+        inputEl.focus();
+        inputEl.select();
+      } else if (mode === 'multiselect') {
+        const firstCheck = checklistEl.querySelector('input[type="checkbox"]');
+        if (firstCheck) firstCheck.focus();
+        else confirmBtn.focus();
+      } else {
+        confirmBtn.focus();
+      }
+    }, 0);
+  });
+}
+
+async function showConfirmModal(message, options = {}) {
+  const res = await openAppModal({
+    title: options.title || 'Please Confirm',
+    message,
+    mode: 'confirm',
+    confirmText: options.confirmText || 'Confirm',
+    cancelText: options.cancelText || 'Cancel',
+    danger: !!options.danger,
+  });
+  return res.confirmed;
+}
+
+async function showPromptModal(message, options = {}) {
+  const res = await openAppModal({
+    title: options.title || 'Enter Value',
+    message,
+    mode: 'prompt',
+    confirmText: options.confirmText || 'Save',
+    cancelText: options.cancelText || 'Cancel',
+    defaultValue: options.defaultValue || '',
+    danger: !!options.danger,
+  });
+  if (!res.confirmed) return null;
+  return String(res.value || '').trim();
+}
+
+async function showMultiSelectModal(message, items, options = {}) {
+  const safeItems = (items || []).map(v => String(v || '').trim()).filter(Boolean);
+  if (!safeItems.length) return [];
+  const res = await openAppModal({
+    title: options.title || 'Select Items',
+    message,
+    mode: 'multiselect',
+    checklistItems: safeItems,
+    defaultSelected: options.defaultSelected || [],
+    confirmText: options.confirmText || 'Apply',
+    cancelText: options.cancelText || 'Cancel',
+    danger: !!options.danger,
+  });
+  if (!res.confirmed) return null;
+  return res.selectedValues || [];
+}
+
+// â”€â”€â”€ Dashboard Toggle â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function setHeaderButtonActiveState(buttonId, active, activeClasses, inactiveClasses) {
+  const btn = document.getElementById(buttonId);
+  if (!btn) return;
+  const add = active ? activeClasses : inactiveClasses;
+  const remove = active ? inactiveClasses : activeClasses;
+  remove.forEach(cls => btn.classList.remove(cls));
+  add.forEach(cls => btn.classList.add(cls));
+}
+
+function toggleDashboard() {
+  dashboardOpen = !dashboardOpen;
+  const panel = document.getElementById('dashboard-panel');
+  if (dashboardOpen) {
+    panel.classList.remove('hidden-panel');
+    panel.style.maxHeight = '2000px';
+    panel.style.opacity = '1';
+    populateDashboardLanguageFilter();
+    setDashboardStage(dashboardStage);
+    renderKPICards();
+    renderCharts();
+  } else {
+    panel.classList.add('hidden-panel');
+    panel.style.maxHeight = '0';
+    panel.style.opacity = '0';
+  }
+  setHeaderButtonActiveState('dashboard-toggle-btn', dashboardOpen, ['is-active'], []);
+}
+
+function scrollToIndividualTrackRecord() {
+  window.location.href = 'file:///D:/Translation/Individual%20tracking%20site/public/work-tracker-dashboard/index.html';
+}
+
+function refreshOpenPanels() {
+  if (dashboardOpen) {
+    renderKPICards();
+    renderCharts();
+  }
+}
+
+// â”€â”€â”€ KPI Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function computeKPIs(sourceGroups = groups) {
+  let totalBooks = 0, totalPages = 0, completedPages = 0, pendingPages = 0;
+  const translators = new Set(), designers = new Set();
+  let finalReadyBooks = 0;
+  const phaseCount = STAGE_CONFIG.length;
+
+  sourceGroups.forEach(g => {
+    totalBooks += g.rows.length;
+    g.rows.forEach(r => {
+      const baseTotal = Math.max(0, Number(r.totalPages) || 0);
+      totalPages += baseTotal * phaseCount;
+      completedPages += STAGE_CONFIG.reduce((sum, stage) => sum + stageCompletedPages(r, stage.id), 0);
+      if (r.translator) translators.add(r.translator);
+      if (r.designer) designers.add(r.designer);
+      if (finalPercent(r) >= 100) finalReadyBooks++;
+    });
+  });
+
+  pendingPages = Math.max(0, totalPages - completedPages);
+  const overallPct = totalPages > 0 ? ((completedPages / totalPages) * 100) : 0;
+  return [
+    { label: 'Total Books',       value: totalBooks,          color: '#3B82F6' },
+    { label: 'Total Pages',       value: totalPages,          color: '#8B5CF6' },
+    { label: 'Completed Pages',   value: completedPages,      color: '#10B981' },
+    { label: 'Pending Pages',     value: pendingPages,        color: '#F97316' },
+    { label: 'Overall %',         value: overallPct.toFixed(2) + '%', color: '#2563EB' },
+    { label: 'Active Translators',value: translators.size,    color: '#EC4899' },
+    { label: 'Active Designers',  value: designers.size,      color: '#F59E0B' },
+    { label: 'Final Ready Books', value: finalReadyBooks,     color: '#14B8A6' },
+  ];
+}
+
+function renderKPICards() {
+  const kpis = computeKPIs(getFilteredGroupsForDashboard());
+  const container = document.getElementById('kpi-cards');
+  container.innerHTML = kpis.map(k => `
+    <div class="kpi-tile" style="--kpi-color:${k.color}">
+      <div class="kpi-tile-label">${k.label}</div>
+      <div class="kpi-tile-value">${k.value}</div>
+    </div>
+  `).join('');
+}
+
+// â”€â”€â”€ Charts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function destroyChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function applyChartTheme() {
+  if (chartThemeApplied || typeof Chart === 'undefined') return;
+  chartThemeApplied = true;
+  Chart.defaults.color = '#4B5563';
+  Chart.defaults.font.family = "'Inter', system-ui, sans-serif";
+  Chart.defaults.font.size = 10;
+  Chart.defaults.borderColor = 'rgba(148,163,184,.2)';
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.pointStyle = 'circle';
+  Chart.defaults.plugins.legend.labels.boxWidth = 8;
+  Chart.defaults.plugins.legend.labels.padding = 10;
+  Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(15,23,42,.92)';
+  Chart.defaults.plugins.tooltip.titleColor = '#E2E8F0';
+  Chart.defaults.plugins.tooltip.bodyColor = '#F8FAFC';
+}
+
+function formatNumberCompact(value) {
+  const n = Number(value) || 0;
+  return new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+}
+
+function formatNumberPlain(value) {
+  const n = Number(value) || 0;
+  return new Intl.NumberFormat('en-IN').format(n);
+}
+
+function truncateLabel(text, max = 18) {
+  const str = String(text || '');
+  return str.length > max ? `${str.slice(0, max)}...` : str;
+}
+
+function hexToRgba(hex, alpha = 1) {
+  const raw = String(hex || '').replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(raw)) return `rgba(59,130,246,${alpha})`;
+  const num = parseInt(raw, 16);
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function gradientFill(context, fromHex, toHex, horizontal = false) {
+  const chart = context.chart;
+  const { ctx, chartArea } = chart;
+  if (!chartArea) return fromHex;
+  const grad = horizontal
+    ? ctx.createLinearGradient(chartArea.left, chartArea.top, chartArea.right, chartArea.top)
+    : ctx.createLinearGradient(chartArea.left, chartArea.bottom, chartArea.left, chartArea.top);
+  grad.addColorStop(0, fromHex);
+  grad.addColorStop(1, toHex);
+  return grad;
+}
+
+function stagePalette() {
+  return {
+    translationDone: '#8B5CF6',
+    checkingPhase: '#3B82F6',
+    indesignPh1: '#06B6D4',
+    indesignPh2: '#0EA5A4',
+    finalProofreading: '#F97316',
+    finalIndesignUpdate: '#10B981',
+    overall: '#475569',
+  };
+}
+function renderCharts(force = false) {
+  applyChartTheme();
+  if (!force) {
+    if (chartsRenderQueued) return;
+    chartsRenderQueued = true;
+    requestAnimationFrame(() => {
+      chartsRenderQueued = false;
+      renderCharts(true);
+    });
+    return;
+  }
+  const chartGroups = getFilteredGroupsForDashboard();
+  const stageLabelMap = {
+    translationDone: 'Translation',
+    checkingPhase: 'Checking',
+    indesignPh1: 'InDesign Phase 1',
+    indesignPh2: 'InDesign Phase 2',
+    finalProofreading: 'Final Proof Reading',
+    finalIndesignUpdate: 'Final InDesign',
+    overall: 'Overall',
+  };
+  const stageField = dashboardStage || 'translationDone';
+  const stageMetricField = stageField === 'overall' ? 'finalIndesignUpdate' : stageField;
+  const stageTitleEl = document.getElementById('chart-stage-title');
+  if (stageTitleEl) stageTitleEl.textContent = `${stageLabelMap[stageField]} Completed vs Pending`;
+  const languageLabels = chartGroups.map(g => g.language);
+  const stageTotalByLanguage = chartGroups.map(g => g.rows.reduce((sum, row) => sum + Math.max(0, Number(row.totalPages) || 0), 0));
+  const stageCompletedByLanguage = chartGroups.map(g => g.rows.reduce((sum, row) => sum + stageCompletedPages(row, stageMetricField), 0));
+  const stagePendingByLanguage = stageTotalByLanguage.map((total, idx) => Math.max(0, total - stageCompletedByLanguage[idx]));
+
+  // 1. Stage Progress by Language
+  destroyChart('lang-progress');
+  charts['lang-progress'] = new Chart(document.getElementById('chart-lang-progress'), {
+    type: 'bar',
+    data: {
+      labels: chartGroups.map(g => g.language),
+      datasets: [
+        {
+          label: 'Completed Pages',
+          data: stageCompletedByLanguage,
+          backgroundColor: '#22C55E',
+          borderColor: '#15803D',
+          borderWidth: 1,
+          borderRadius: 7,
+          stack: 'stage',
+        },
+        {
+          label: 'Pending Pages',
+          data: stagePendingByLanguage,
+          backgroundColor: '#FB7185',
+          borderColor: '#E11D48',
+          borderWidth: 1,
+          borderRadius: 7,
+          stack: 'stage',
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { font: { size: 10 } } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: ${formatNumberPlain(ctx.raw)} pages`,
+            afterBody: (items) => {
+              if (!items?.length) return [];
+              const idx = items[0].dataIndex;
+              return [
+                `Total Pages: ${formatNumberPlain(stageTotalByLanguage[idx] || 0)}`,
+                `Completion: ${stageTotalByLanguage[idx] > 0 ? Math.round(((stageCompletedByLanguage[idx] || 0) / stageTotalByLanguage[idx]) * 100) : 0}%`,
+              ];
+            },
+          },
+        },
+      },
+      scales: {
+        x: { stacked: true, ticks: { font: { size: 10 } }, title: { display: true, text: 'Language' } },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          ticks: { font: { size: 10 }, callback: (v) => formatNumberCompact(v) },
+          title: { display: true, text: `${stageLabelMap[stageField]} Pages` },
+        },
+      },
+    },
+  });
+
+  // 2. Completion Pie
+  destroyChart('completion-pie');
+  const totalP = chartGroups.reduce((s,g)=>s+g.rows.reduce((ss,r)=>ss+(Number(r.totalPages) || 0),0),0);
+  const doneP  = chartGroups.reduce((s,g)=>s+g.rows.reduce((ss,r)=>ss+stageCompletedPages(r, 'finalIndesignUpdate'),0),0);
+  const pendingP = Math.max(0, totalP - doneP);
+  charts['completion-pie'] = new Chart(document.getElementById('chart-completion-pie'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Completed','Pending'],
+      datasets: [{
+        data: [doneP, pendingP],
+        backgroundColor: ['#22C55E', '#FB7185'],
+        hoverBackgroundColor: ['#16A34A', '#F43F5E'],
+        borderColor: ['#ECFDF5', '#FFF1F2'],
+        borderWidth: 2,
+      }],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { font: { size: 10 } } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => {
+              const total = doneP + pendingP || 1;
+              const pct = Math.round((Number(ctx.raw || 0) / total) * 100);
+              return `${ctx.label}: ${formatNumberPlain(ctx.raw)} pages (${pct}%)`;
+            },
+          },
+        },
+      },
+      cutout: '62%',
+    },
+  });
+
+  // 3. Translator Workload
+  destroyChart('translator');
+  const transMap = {};
+  chartGroups.forEach(g => g.rows.forEach(r => {
+    if (r.translator) transMap[r.translator] = (transMap[r.translator]||0) + r.translationDone;
+  }));
+  charts['translator'] = new Chart(document.getElementById('chart-translator'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(transMap),
+      datasets: [{
+        label: 'Pages Translated',
+        data: Object.values(transMap),
+        backgroundColor: (ctx) => gradientFill(ctx, '#A78BFA', '#4F46E5', true),
+        borderColor: '#4338CA',
+        borderWidth: 1,
+        borderRadius: 8,
+      }],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (ctx) => `Translated: ${formatNumberPlain(ctx.raw)} pages` } },
+      },
+      scales: {
+        x: { beginAtZero: true, ticks: { font: { size: 9 }, callback: (v) => formatNumberCompact(v) }, title: { display: true, text: 'Pages' } },
+        y: { ticks: { font: { size: 9 } }, title: { display: true, text: 'Translator' } },
+      },
+    },
+  });
+
+  // 4. Designer Productivity
+  destroyChart('designer');
+  const desMap = {};
+  chartGroups.forEach(g => g.rows.forEach(r => {
+    if (r.designer) desMap[r.designer] = (desMap[r.designer]||0) + r.indesignPh1;
+  }));
+  charts['designer'] = new Chart(document.getElementById('chart-designer'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(desMap),
+      datasets: [{
+        label: 'InDesign Ph.1 Pages',
+        data: Object.values(desMap),
+        backgroundColor: (ctx) => gradientFill(ctx, '#67E8F9', '#0284C7', true),
+        borderColor: '#0369A1',
+        borderWidth: 1,
+        borderRadius: 8,
+      }],
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: (ctx) => `Phase 1: ${formatNumberPlain(ctx.raw)} pages` } },
+      },
+      scales: {
+        x: { beginAtZero: true, ticks: { font: { size: 9 }, callback: (v) => formatNumberCompact(v) }, title: { display: true, text: 'Pages' } },
+        y: { ticks: { font: { size: 9 } }, title: { display: true, text: 'Designer' } },
+      },
+    },
+  });
+
+  // 5. Pending Comparison
+  destroyChart('pending');
+  charts['pending'] = new Chart(document.getElementById('chart-pending'), {
+    type: 'bar',
+    data: {
+      labels: languageLabels,
+      datasets: [
+        {
+          label: 'Total',
+          data: chartGroups.map(g=>g.rows.reduce((s,r)=>s+(Number(r.totalPages) || 0),0)),
+          backgroundColor: (ctx) => gradientFill(ctx, '#CBD5E1', '#64748B', false),
+          borderColor: '#475569',
+          borderWidth: 1,
+          borderRadius: 7,
+        },
+        {
+          label: 'Pending',
+          data: chartGroups.map(g=>g.rows.reduce((s,r)=>s+pendingWork(r),0)),
+          backgroundColor: (ctx) => gradientFill(ctx, '#FDA4AF', '#F97316', false),
+          borderColor: '#EA580C',
+          borderWidth: 1,
+          borderRadius: 7,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { font: { size: 10 } } },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: ${formatNumberPlain(ctx.raw)} pages`,
+          },
+        },
+      },
+      scales: {
+        x: { ticks: { font: { size: 10 } }, title: { display: true, text: 'Language' } },
+        y: {
+          beginAtZero: true,
+          ticks: { font: { size: 10 }, callback: (v) => formatNumberCompact(v) },
+          title: { display: true, text: 'Pages' },
+        },
+      },
+    },
+  });
+
+  destroyChart('book-progress');
+}
+
+// â”€â”€â”€ Language Dropdown â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function toggleLangDropdown() {
+  const dd = document.getElementById('lang-dropdown');
+  const ch = document.getElementById('lang-chevron');
+  const isHidden = dd.classList.contains('hidden');
+  dd.classList.toggle('hidden', !isHidden);
+  ch.classList.toggle('open', isHidden);
+  if (isHidden) renderLangList();
+}
+
+document.addEventListener('click', e => {
+  const wrapper = document.getElementById('lang-dropdown-wrapper');
+  if (wrapper && !wrapper.contains(e.target)) {
+    document.getElementById('lang-dropdown').classList.add('hidden');
+    document.getElementById('lang-chevron').classList.remove('open');
+  }
+});
+
+function renderLangList() {
+  const list = document.getElementById('lang-list');
+  list.innerHTML = groups.map(g => `
+    <div class="flex items-center justify-between px-4 py-2 hover:bg-gray-50 group/lang">
+      <div class="flex items-center gap-2">
+        <div class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${g.color}"></div>
+        <span class="text-sm text-gray-700">${g.language}</span>
+      </div>
+      <button onclick="deleteLanguage('${g.id}')"
+        class="opacity-0 group-hover/lang:opacity-100 p-1 rounded hover:bg-red-100 text-gray-300 hover:text-red-500 transition-all"
+        title="Delete ${g.language}">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  `).join('') || '<p class="text-xs text-gray-400 text-center py-4">No languages yet</p>';
+}
+
+function addLanguage() {
+  const input = document.getElementById('new-lang-input');
+  const name = input.value.trim();
+  if (!name) return;
+  if (groups.some(g => g.language.toLowerCase() === name.toLowerCase())) {
+    showToast(`Language "${name}" already exists`, 'error'); return;
+  }
+  const color = LANG_COLORS[groups.length % LANG_COLORS.length];
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'lang';
+  groups.push({
+    id: `lang-${slug}-${uid('l')}`,
+    language: name,
+    color,
+    customColumns: [],
+    rows: [makeEmptyRow(slug.slice(0,2))],
+  });
+  input.value = '';
+  saveData();
+  renderAll();
+  renderLangList();
+  showToast(`Language "${name}" added`);
+}
+
+async function deleteLanguage(groupId) {
+  if (groups.length <= 1) { showToast('At least one language required', 'error'); return; }
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const ok = await showConfirmModal(
+    `Delete language "${g.language}" and all its rows? This cannot be undone.`,
+    { title: 'Delete Language', confirmText: 'Delete Language', danger: true }
+  );
+  if (!ok) return;
+  groups = groups.filter(x => x.id !== groupId);
+  saveData();
+  renderAll();
+  renderLangList();
+  showToast(`"${g.language}" deleted`);
+}
+
+// â”€â”€â”€ Row helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function makeEmptyRow(prefix) {
+  return { id: uid(prefix), bookName:'New Book', totalPages:0, translationDone:0, translator:'', checkingPhase:0, checker:'', indesignPh1:0, designer:'', indesignPh2:0, finalProofreading:0, finalIndesignUpdate:0 };
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getRoleLabel(field) {
+  if (field === 'translator') return 'Translator';
+  if (field === 'checker') return 'Checker';
+  if (field === 'designer') return 'Designer';
+  return 'Member';
+}
+
+const LINKED_ROLE_FIELDS = ['translator', 'checker', 'designer'];
+
+function getRoleOptions(field) {
+  if (!LINKED_ROLE_FIELDS.includes(field)) return [];
+  return [...new Set(
+    groups.flatMap(g => g.rows.flatMap(r =>
+      LINKED_ROLE_FIELDS.map(roleField => String(r[roleField] || '').trim()).filter(Boolean)
+    ))
+  )].sort((a, b) => a.localeCompare(b));
+}
+
+function getCustomDropdownOptions(group, colId) {
+  return [...new Set(
+    group.rows.map(r => String(r[colId] || '').trim()).filter(Boolean)
+  )].sort((a, b) => a.localeCompare(b));
+}
+
+function closeManagedSelectMenus() {
+  const openMenus = document.querySelectorAll('.managed-select-shell.open');
+  if (!openMenus.length) return;
+  openMenus.forEach(el => {
+    el.classList.remove('open');
+    el.classList.remove('drop-up');
+    const menu = el.querySelector('.managed-select-menu');
+    if (menu) {
+      menu.style.left = '';
+      menu.style.top = '';
+      menu.style.width = '';
+    }
+  });
+}
+
+function buildManagedSelectOptions(shell) {
+  if (!shell) return;
+  const native = shell.querySelector('.managed-select-native');
+  const optionsWrap = shell.querySelector('.managed-options-wrap');
+  if (!native || !optionsWrap) return;
+
+  const selectedValue = String(native.value || '');
+  const options = [...native.options]
+    .map(opt => ({ value: String(opt.value || ''), label: String(opt.textContent || '') }))
+    .filter(opt => opt.value && !opt.value.startsWith('__'));
+
+  if (!options.length) {
+    optionsWrap.innerHTML = '<div class="managed-empty">No options available</div>';
+    return;
+  }
+
+  optionsWrap.innerHTML = options.map(opt => `
+    <button type="button" class="managed-option ${selectedValue === opt.value ? 'active' : ''}" data-value="${escapeHtml(opt.value)}"
+      onclick="event.stopPropagation(); handleManagedSelectPick(this)">
+      <span class="managed-option-label">${escapeHtml(opt.label)}</span>
+      ${selectedValue === opt.value ? '<span class="managed-option-check">✓</span>' : ''}
+    </button>
+  `).join('');
+}
+
+function positionManagedSelectMenu(shell) {
+  if (!shell) return;
+  const trigger = shell.querySelector('.managed-select-trigger');
+  const menu = shell.querySelector('.managed-select-menu');
+  if (!trigger || !menu) return;
+
+  const triggerRect = trigger.getBoundingClientRect();
+  const containingBlockOffset = (() => {
+    let node = menu.parentElement;
+    while (node && node !== document.documentElement) {
+      const style = window.getComputedStyle(node);
+      const hasTransform = style.transform && style.transform !== 'none';
+      const hasPerspective = style.perspective && style.perspective !== 'none';
+      const hasFilter = style.filter && style.filter !== 'none';
+      const hasBackdropFilter = (style.backdropFilter && style.backdropFilter !== 'none')
+        || (style.webkitBackdropFilter && style.webkitBackdropFilter !== 'none');
+      const hasPaintContain = style.contain && style.contain.includes('paint');
+      const willChange = String(style.willChange || '');
+      const hasWillChangeContainingBlock = /transform|perspective|filter/.test(willChange);
+      if (hasTransform || hasPerspective || hasFilter || hasBackdropFilter || hasPaintContain || hasWillChangeContainingBlock) {
+        const rect = node.getBoundingClientRect();
+        return { left: rect.left, top: rect.top };
+      }
+      node = node.parentElement;
+    }
+    return { left: 0, top: 0 };
+  })();
+  const menuWidth = Math.round(triggerRect.width);
+  const top = Math.round(triggerRect.bottom - containingBlockOffset.top + 2);
+  const left = Math.round(triggerRect.left - containingBlockOffset.left);
+
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  menu.style.width = `${menuWidth}px`;
+}
+
+function toggleManagedSelectMenu(trigger, event) {
+  event.preventDefault();
+  event.stopPropagation();
+  const shell = trigger?.closest('.managed-select-shell');
+  if (!shell) return;
+  const isOpen = shell.classList.contains('open');
+  closeManagedSelectMenus();
+  if (!isOpen) {
+    buildManagedSelectOptions(shell);
+    shell.classList.add('open');
+    positionManagedSelectMenu(shell);
+  }
+}
+
+function handleManagedSelectPick(btn) {
+  const shell = btn?.closest('.managed-select-shell');
+  if (!shell) return;
+  const value = String(btn.dataset.value || '');
+  const native = shell.querySelector('.managed-select-native');
+  if (!native) return;
+  const previousValue = String(native.value || '');
+  native.value = value;
+  if (value && !value.startsWith('__')) {
+    syncManagedSelectVisual(shell, value);
+  } else {
+    syncManagedSelectVisual(shell, previousValue);
+  }
+  closeManagedSelectMenus();
+  native.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+document.addEventListener('click', () => {
+  closeManagedSelectMenus();
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') closeManagedSelectMenus();
+});
+
+document.addEventListener('scroll', (event) => {
+  if (!document.querySelector('.managed-select-shell.open')) return;
+  const target = event.target;
+  if (target && target.closest && target.closest('.managed-options-wrap')) return;
+  closeManagedSelectMenus();
+}, { capture: true, passive: true });
+
+function syncManagedSelectVisual(shell, valueOverride) {
+  const native = shell?.querySelector('.managed-select-native');
+  const trigger = shell?.querySelector('.managed-select-trigger');
+  const textEl = shell?.querySelector('.managed-select-text');
+  if (!native || !trigger || !textEl) return;
+  const selectedValue = valueOverride !== undefined ? String(valueOverride || '') : String(native.value || '');
+  const selectedOption = [...native.options].find(opt => String(opt.value || '') === selectedValue);
+  const placeholder = shell.dataset.placeholder || native.options[0]?.textContent || 'Select';
+  const nextLabel = selectedOption ? String(selectedOption.textContent || '').trim() : placeholder;
+  const hasValue = !!selectedValue && !selectedValue.startsWith('__');
+  textEl.textContent = hasValue ? nextLabel : placeholder;
+  trigger.classList.toggle('has-value', hasValue);
+}
+
+function renderManagedSelect(options, currentValue, placeholder, onchangeJs) {
+  const labelText = currentValue || placeholder;
+  return `
+    <div class="managed-select-shell" data-placeholder="${escapeHtml(placeholder)}" onclick="event.stopPropagation();">
+      <button type="button" class="managed-select-trigger ${currentValue ? 'has-value' : ''}"
+        onclick="toggleManagedSelectMenu(this, event)">
+        <span class="managed-select-text">${escapeHtml(labelText)}</span>
+        <span class="managed-select-caret">▾</span>
+      </button>
+      <div class="managed-select-menu">
+        <div class="managed-options-wrap">${options.length ? '' : '<div class="managed-empty">No options available</div>'}</div>
+        <div class="managed-divider"></div>
+        <div class="managed-actions-wrap">
+          <button type="button" class="managed-action add" data-value="__add__" onclick="event.stopPropagation(); handleManagedSelectPick(this)">
+            <span class="icon">+</span><span class="label">Add New</span>
+          </button>
+          <button type="button" class="managed-action edit" data-value="__edit__" onclick="event.stopPropagation(); handleManagedSelectPick(this)">
+            <span class="icon">✎</span><span class="label">Edit Selected</span>
+          </button>
+          <button type="button" class="managed-action delete" data-value="__delete__" onclick="event.stopPropagation(); handleManagedSelectPick(this)">
+            <span class="icon">🗑</span><span class="label">Delete Selected</span>
+          </button>
+        </div>
+      </div>
+      <select class="managed-select-native" onchange="${onchangeJs}">
+        <option value="">${escapeHtml(placeholder)}</option>
+        ${options.map(opt => `<option value="${escapeHtml(opt)}" ${currentValue === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`).join('')}
+        <option value="__add__">+ Add new...</option>
+        <option value="__edit__">✎ Edit selected...</option>
+        <option value="__delete__">🗑 Delete selected...</option>
+      </select>
+    </div>
+  `;
+}
+
+function refreshAfterRoleOrDropdownChange(targetGroup) {
+  saveData();
+  if (targetGroup) {
+    renderGroup(targetGroup);
+    updateFooter(targetGroup);
+  } else {
+    renderAll();
+  }
+  populateFilterDropdowns();
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+}
+
+async function handleRoleDropdownAction(groupId, rowId, field, selectElOrAction) {
+  if (!LINKED_ROLE_FIELDS.includes(field)) return;
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const r = g.rows.find(x => x.id === rowId);
+  if (!r) return;
+  const action = typeof selectElOrAction === 'string' ? selectElOrAction : selectElOrAction?.value;
+  const currentValue = String(r[field] || '').trim();
+  const label = getRoleLabel(field);
+
+  if (action === '__add__') {
+    const name = await showPromptModal(`Add ${label} name`, { title: `Add ${label}`, confirmText: 'Add' });
+    if (!name) { renderGroup(g); return; }
+    r[field] = name;
+    showToast(`${label} "${name}" added`);
+    refreshAfterRoleOrDropdownChange(g);
+    return;
+  }
+
+  if (action === '__edit__') {
+    if (!currentValue) { showToast(`Select a ${label.toLowerCase()} first`, 'error'); renderGroup(g); return; }
+    const next = await showPromptModal(`Rename ${label}`, { title: `Edit ${label}`, defaultValue: currentValue, confirmText: 'Save' });
+    if (!next) { renderGroup(g); return; }
+    groups.forEach(group => group.rows.forEach(row => {
+      LINKED_ROLE_FIELDS.forEach(roleField => {
+        if (String(row[roleField] || '').trim() === currentValue) row[roleField] = next;
+      });
+    }));
+    showToast(`Updated "${currentValue}" across Translator/Checker/Designer`);
+    refreshAfterRoleOrDropdownChange();
+    return;
+  }
+
+  if (action === '__delete__') {
+    const allPeople = getRoleOptions(field);
+    if (!allPeople.length) { showToast('No people found to delete', 'error'); renderGroup(g); return; }
+    const selected = await showMultiSelectModal(
+      'Select one or more people to delete from Translator, Checker, and Designer values.',
+      allPeople,
+      {
+        title: 'Delete People',
+        confirmText: 'Delete Selected',
+        danger: true,
+        defaultSelected: currentValue ? [currentValue] : [],
+      }
+    );
+    if (!selected) { renderGroup(g); return; }
+    if (!selected.length) { showToast('Select at least one person to delete', 'error'); renderGroup(g); return; }
+    const deleteSet = new Set(selected.map(v => String(v || '').trim()).filter(Boolean));
+    groups.forEach(group => group.rows.forEach(row => {
+      LINKED_ROLE_FIELDS.forEach(roleField => {
+        if (deleteSet.has(String(row[roleField] || '').trim())) row[roleField] = '';
+      });
+    }));
+    showToast(`Deleted ${deleteSet.size} person(s) from Translator/Checker/Designer`);
+    refreshAfterRoleOrDropdownChange();
+    return;
+  }
+
+  updateCell(groupId, rowId, field, action);
+}
+
+async function handleCustomDropdownAction(groupId, rowId, colId, selectElOrAction) {
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const r = g.rows.find(x => x.id === rowId);
+  if (!r) return;
+  const col = (g.customColumns || []).find(c => c.id === colId);
+  if (!col) return;
+  const action = typeof selectElOrAction === 'string' ? selectElOrAction : selectElOrAction?.value;
+  const currentValue = String(r[colId] || '').trim();
+  const label = col.label || 'Dropdown';
+
+  if (action === '__add__') {
+    const name = await showPromptModal(`Add option for "${label}"`, { title: 'Add Option', confirmText: 'Add' });
+    if (!name) { renderGroup(g); return; }
+    r[colId] = name;
+    showToast(`Option "${name}" added`);
+    refreshAfterRoleOrDropdownChange(g);
+    return;
+  }
+
+  if (action === '__edit__') {
+    if (!currentValue) { showToast('Select an option first', 'error'); renderGroup(g); return; }
+    const next = await showPromptModal(`Rename option in "${label}"`, { title: 'Edit Option', defaultValue: currentValue, confirmText: 'Save' });
+    if (!next) { renderGroup(g); return; }
+    g.rows.forEach(row => {
+      if (String(row[colId] || '').trim() === currentValue) row[colId] = next;
+    });
+    showToast('Option renamed');
+    refreshAfterRoleOrDropdownChange(g);
+    return;
+  }
+
+  if (action === '__delete__') {
+    if (!currentValue) { showToast('Select an option first', 'error'); renderGroup(g); return; }
+    const ok = await showConfirmModal(
+      `Delete "${currentValue}" from "${label}" options?`,
+      { title: 'Delete Option', confirmText: 'Delete', danger: true }
+    );
+    if (!ok) { renderGroup(g); return; }
+    g.rows.forEach(row => {
+      if (String(row[colId] || '').trim() === currentValue) row[colId] = '';
+    });
+    showToast('Option deleted');
+    refreshAfterRoleOrDropdownChange(g);
+    return;
+  }
+
+  updateCell(groupId, rowId, colId, action);
+}
+
+function addRow(groupId) {
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  g.rows.push(makeEmptyRow(groupId.slice(5,7)));
+  saveData();
+  renderGroup(g);
+  updateFooter(g);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+  showToast('Row added');
+}
+
+async function deleteRow(groupId, rowId) {
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const r = g.rows.find(x => x.id === rowId);
+  const bookLabel = r?.bookName ? `"${r.bookName}"` : 'this row';
+  const ok = await showConfirmModal(
+    `Delete ${bookLabel}?`,
+    { title: 'Delete Row', confirmText: 'Delete Row', danger: true }
+  );
+  if (!ok) return;
+  g.rows = g.rows.filter(r => r.id !== rowId);
+  saveData();
+  renderGroup(g);
+  updateFooter(g);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+  showToast('Row deleted');
+}
+
+function duplicateRow(groupId, rowId) {
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const idx = g.rows.findIndex(r => r.id === rowId);
+  if (idx === -1) return;
+  const copy = { ...g.rows[idx], id: uid(groupId.slice(5,7)), bookName: g.rows[idx].bookName + ' (Copy)' };
+  g.rows.splice(idx + 1, 0, copy);
+  saveData();
+  renderGroup(g);
+  updateFooter(g);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+  showToast('Row duplicated');
+}
+
+let dragRowContext = null;
+let dragLanguageId = null;
+
+function clearDragTargetStyles() {
+  document.querySelectorAll('.drag-over-target').forEach(el => el.classList.remove('drag-over-target'));
+}
+
+function startRowDrag(groupId, rowId, event) {
+  dragRowContext = { groupId, rowId };
+  if (event?.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', `${groupId}:${rowId}`);
+  }
+}
+
+function onRowDragOver(event) {
+  event.preventDefault();
+}
+
+function onRowDragEnter(event) {
+  event.preventDefault();
+  event.currentTarget.classList.add('drag-over-target');
+}
+
+function onRowDragLeave(event) {
+  event.currentTarget.classList.remove('drag-over-target');
+}
+
+function onRowDrop(groupId, targetRowId, event) {
+  event.preventDefault();
+  event.currentTarget.classList.remove('drag-over-target');
+  if (!dragRowContext || dragRowContext.groupId !== groupId) return;
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const from = g.rows.findIndex(r => r.id === dragRowContext.rowId);
+  const to = g.rows.findIndex(r => r.id === targetRowId);
+  if (from === -1 || to === -1 || from === to) return;
+  const [moved] = g.rows.splice(from, 1);
+  g.rows.splice(to, 0, moved);
+  saveData();
+  renderGroup(g);
+  updateFooter(g);
+  applyFiltersDebounced(10);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+}
+
+function endRowDrag() {
+  dragRowContext = null;
+  clearDragTargetStyles();
+}
+
+function startLanguageDrag(groupId, event) {
+  dragLanguageId = groupId;
+  if (event?.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', groupId);
+  }
+}
+
+function onLanguageDragOver(event) {
+  event.preventDefault();
+}
+
+function onLanguageDragEnter(event) {
+  event.preventDefault();
+  event.currentTarget.classList.add('drag-over-target');
+}
+
+function onLanguageDragLeave(event) {
+  event.currentTarget.classList.remove('drag-over-target');
+}
+
+function onLanguageDrop(targetGroupId, event) {
+  event.preventDefault();
+  event.currentTarget.classList.remove('drag-over-target');
+  if (!dragLanguageId || dragLanguageId === targetGroupId) return;
+  const from = groups.findIndex(g => g.id === dragLanguageId);
+  const to = groups.findIndex(g => g.id === targetGroupId);
+  if (from === -1 || to === -1) return;
+  const [moved] = groups.splice(from, 1);
+  groups.splice(to, 0, moved);
+  saveData();
+  renderAll();
+  applyFiltersDebounced(10);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+}
+
+function endLanguageDrag() {
+  dragLanguageId = null;
+  clearDragTargetStyles();
+}
+
+function updateCell(groupId, rowId, field, value) {
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const r = g.rows.find(x => x.id === rowId);
+  if (!r) return;
+  const numFields = ['totalPages','translationDone','checkingPhase','indesignPh1','indesignPh2','finalProofreading','finalIndesignUpdate'];
+  const customCol = (g.customColumns || []).find(c => c.id === field);
+  const isPercentage = customCol?.type === 'percentage';
+  const isNumeric = numFields.includes(field) || customCol?.type === 'number' || isPercentage;
+  let nextValue = isNumeric ? (Number(value) || 0) : value;
+  if (isPercentage) nextValue = Math.max(0, Math.min(100, Number(nextValue) || 0));
+  if (r[field] === nextValue) return;
+  r[field] = nextValue;
+  saveDataDebounced();
+
+  // Keep linked role dropdown mirrors (e.g., Designer copies) visually in sync.
+  if (LINKED_ROLE_FIELDS.includes(field)) {
+    renderGroup(g);
+    updateFooter(g);
+    applyFiltersDebounced(10);
+    if (dashboardOpen) { renderKPICards(); renderCharts(); }
+    return;
+  }
+
+  // Update computed cells
+  const ph1El = document.getElementById(`ph1-${rowId}`);
+  const ph2PctEl = document.getElementById(`ph2pct-${rowId}`);
+  const proofPctEl = document.getElementById(`proofpct-${rowId}`);
+  const overallEl = document.getElementById(`overall-${rowId}`);
+  const finalEl = document.getElementById(`final-${rowId}`);
+  if (ph1El) ph1El.textContent = ph1Percent(r) + '%';
+  if (ph2PctEl) ph2PctEl.textContent = stagePercent(r, 'indesignPh2') + '%';
+  if (proofPctEl) proofPctEl.textContent = stagePercent(r, 'finalProofreading') + '%';
+  if (overallEl) overallEl.textContent = overallPercent(r) + '%';
+  if (finalEl) finalEl.textContent = finalPercent(r) + '%';
+  updateFooter(g);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+}
+
+// â”€â”€â”€ Filters â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function applyFilters() {
+  const q  = (document.getElementById('search-input').value || '').toLowerCase();
+  const ft = document.getElementById('filter-translator').value;
+  const fd = document.getElementById('filter-designer').value;
+
+  groups.forEach(g => {
+    const tbody = document.getElementById(`tbody-${g.id}`);
+    if (!tbody) return;
+    const rowById = new Map(g.rows.map(row => [row.id, row]));
+    tbody.querySelectorAll('tr[data-row-id]').forEach(tr => {
+      const rowId = tr.dataset.rowId;
+      const r = rowById.get(rowId);
+      if (!r) return;
+      const visible = (!q || (r.bookName || '').toLowerCase().includes(q))
+        && (!ft || r.translator === ft)
+        && (!fd || r.designer === fd);
+      tr.style.display = visible ? '' : 'none';
+    });
+  });
+  refreshOpenPanels();
+}
+
+function applyFiltersDebounced(delay = 90) {
+  if (filterDebounceTimer) clearTimeout(filterDebounceTimer);
+  filterDebounceTimer = setTimeout(() => {
+    applyFilters();
+    filterDebounceTimer = null;
+  }, delay);
+}
+
+function populateFilterDropdowns() {
+  const translators = new Set(), designers = new Set();
+  groups.forEach(g => g.rows.forEach(r => {
+    if (r.translator) translators.add(r.translator);
+    if (r.designer) designers.add(r.designer);
+  }));
+  const tSel = document.getElementById('filter-translator');
+  const dSel = document.getElementById('filter-designer');
+  const tVal = tSel.value, dVal = dSel.value;
+  tSel.innerHTML = '<option value="">All Translators</option>' + [...translators].map(t=>`<option value="${t}">${t}</option>`).join('');
+  dSel.innerHTML = '<option value="">All Designers</option>' + [...designers].map(d=>`<option value="${d}">${d}</option>`).join('');
+  tSel.value = tVal; dSel.value = dVal;
+  populateDashboardLanguageFilter();
+}
+
+function populateDashboardLanguageFilter() {
+  const sel = document.getElementById('dashboard-language-filter');
+  if (!sel) return;
+  const current = sel.value;
+  const langs = [...new Set(groups.map(g => g.language))];
+  sel.innerHTML = '<option value="">All Languages</option>' + langs.map(l => `<option value="${l}">${l}</option>`).join('');
+  sel.value = langs.includes(current) ? current : '';
+}
+
+function getFilteredGroupsForDashboard() {
+  const q = (document.getElementById('search-input')?.value || '').toLowerCase();
+  const ft = document.getElementById('filter-translator')?.value || '';
+  const fd = document.getElementById('filter-designer')?.value || '';
+  const fl = document.getElementById('dashboard-language-filter')?.value || '';
+  const noRowFilters = !q && !ft && !fd;
+  return groups
+    .filter(g => !fl || g.language === fl)
+    .map(g => ({
+      ...g,
+      rows: noRowFilters ? g.rows : g.rows.filter(r =>
+        (!q || (r.bookName || '').toLowerCase().includes(q))
+        && (!ft || r.translator === ft)
+        && (!fd || r.designer === fd)
+      ),
+    }));
+}
+
+function findHorizontalScrollContainer(startEl) {
+  let el = startEl;
+  while (el && el !== document.body) {
+    if (el.classList && el.classList.contains('overflow-x-auto') && el.scrollWidth > el.clientWidth) {
+      return el;
+    }
+    el = el.parentElement;
+  }
+  return null;
+}
+
+document.addEventListener('wheel', (event) => {
+  if (!event.altKey) return;
+  const container = findHorizontalScrollContainer(event.target);
+  if (!container) return;
+  event.preventDefault();
+  const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+  container.scrollLeft += Math.round(delta);
+}, { passive: false });
+
+// â”€â”€â”€ Column Management â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function addColumn(groupId) {
+  const nameEl = document.getElementById(`new-col-name-${groupId}`);
+  const typeEl = document.getElementById(`new-col-type-${groupId}`);
+  if (!nameEl || !typeEl) {
+    showToast('Could not find column inputs for this language', 'error');
+    return;
+  }
+  const name = nameEl.value.trim();
+  if (!name) {
+    showToast('Please enter a column name', 'error');
+    nameEl.focus();
+    return;
+  }
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const colId = uid('col');
+  g.customColumns = g.customColumns || [];
+  g.customColumns.push({ id: colId, label: name, type: typeEl.value });
+  g.rows.forEach(r => { r[colId] = typeEl.value === 'number' || typeEl.value === 'percentage' ? 0 : ''; });
+  nameEl.value = '';
+  saveData();
+  renderGroup(g);
+  updateFooter(g);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+  showToast(`Column "${name}" added`);
+}
+
+function addColumnFromButton(btn) {
+  if (!btn || !btn.dataset) return;
+  const groupId = btn.dataset.groupId;
+  if (!groupId) return;
+  addColumn(groupId);
+}
+
+async function deleteColumn(groupId, colId) {
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const col = (g.customColumns || []).find(c => c.id === colId);
+  const label = col?.label || 'this column';
+  const ok = await showConfirmModal(
+    `Delete custom column "${label}" from this language?`,
+    { title: 'Delete Column', confirmText: 'Delete Column', danger: true }
+  );
+  if (!ok) return;
+  g.customColumns = (g.customColumns || []).filter(c => c.id !== colId);
+  g.rows.forEach(r => { delete r[colId]; });
+  saveData();
+  renderGroup(g);
+  updateFooter(g);
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+  showToast('Column deleted');
+}
+
+// â”€â”€â”€ Render Group â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function renderGroup(g) {
+  const container = document.getElementById(`group-body-${g.id}`);
+  if (!container) return;
+
+  const customCols = g.customColumns || [];
+  const fixedCols = getOrderedFixedColumns();
+
+  container.innerHTML = `
+    <div class="overflow-x-auto table-shell" style="--sticky-sr:${getColWidth('sr_no', 56)}px;--sticky-actions:${getColWidth('actions', 108)}px;">
+      <table class="data-table w-full text-xs border-collapse">
+        <thead>
+          <tr>
+            <th class="px-2 py-2 text-center font-600 text-gray-600 min-w-[36px] resizable-th freeze-sr" data-col-key="sr_no" style="width:${getColWidth('sr_no', 56)}px;min-width:${getColWidth('sr_no', 56)}px;">
+              Sr.
+            </th>
+            <th class="px-2 py-2 text-center font-600 text-gray-600 min-w-[90px] resizable-th freeze-actions" data-col-key="actions" style="width:${getColWidth('actions', 108)}px;min-width:${getColWidth('actions', 108)}px;">
+              <span class="actions-head-badge">Actions</span>
+            </th>
+            ${fixedCols.map((key) => `
+              <th class="px-3 py-2 text-left font-600 text-gray-600 min-w-[90px] resizable-th ${key === 'bookName' ? 'freeze-main' : ''}" data-col-key="fixed_${key}" style="width:${getColWidth('fixed_' + key, 120)}px;min-width:${getColWidth('fixed_' + key, 120)}px;">
+                <div class="flex items-center gap-1">
+                  <input type="text" value="${columnHeaders[key]}" class="font-600 text-gray-600 w-full"
+                    onchange="columnHeaders['${key}']=this.value; saveData();" />
+                </div>
+                <span class="col-resizer" onmousedown="startResize('fixed_${key}', event)"></span>
+              </th>
+            `).join('')}
+            ${customCols.map((c) => `
+              <th class="px-3 py-2 text-left font-600 text-gray-600 min-w-[90px] group/col resizable-th" data-col-key="custom_${c.id}" style="width:${getColWidth('custom_' + c.id, 120)}px;min-width:${getColWidth('custom_' + c.id, 120)}px;">
+                <div class="flex items-center gap-1">
+                  <input type="text" value="${c.label}" class="font-600 text-gray-600 flex-1"
+                    onchange="updateCustomColLabel('${g.id}','${c.id}',this.value);" />
+                  <button onclick="deleteColumn('${g.id}','${c.id}')"
+                    class="opacity-0 group-hover/col:opacity-100 text-red-400 hover:text-red-600 transition-opacity" title="Delete column">×</button>
+                </div>
+                <span class="col-resizer" onmousedown="startResize('custom_${c.id}', event)"></span>
+              </th>
+            `).join('')}
+          </tr>
+        </thead>
+        <tbody id="tbody-${g.id}">
+          ${g.rows.map((r, idx) => renderRow(g, r, customCols, fixedCols, idx)).join('')}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="add-column-panel">
+      <div class="add-column-copy">
+        <span class="add-column-badge">Cols</span>
+        <div>
+          <p class="add-column-title">Add custom column</p>
+          <p class="add-column-sub">Create an extra field for this language without breaking the current table order.</p>
+        </div>
+      </div>
+      <div class="add-column-controls">
+        <input type="text" id="new-col-name-${g.id}" placeholder="Enter column name"
+          class="add-column-input" />
+        <select id="new-col-type-${g.id}" class="add-column-select">
+          <option value="text">Text field</option>
+          <option value="number">Number field</option>
+          <option value="percentage">Percentage field</option>
+          <option value="dropdown">Dropdown field</option>
+        </select>
+        <button data-group-id="${g.id}" onclick="addColumnFromButton(this)"
+          class="add-column-button">Add Column</button>
+      </div>
+    </div>
+
+    <div class="px-4 py-2 border-t border-gray-100 bg-white/70">
+      <button onclick="addRow('${g.id}')"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-600 text-blue-600 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Add Row
+      </button>
+    </div>
+
+    <div id="footer-${g.id}" class="px-4 py-2.5 border-t border-slate-200 bg-gradient-to-r from-slate-50 via-white to-blue-50 rounded-b-xl text-xs text-gray-600">
+      ${renderFooterHTML(g)}
+    </div>
+  `;
+}
+
+function renderRow(g, r, customCols, fixedCols, idx) {
+  const numFields = ['totalPages','translationDone','checkingPhase','indesignPh1','indesignPh2','finalProofreading','finalIndesignUpdate'];
+  const fields = fixedCols;
+
+  return `
+    <tr data-row-id="${r.id}" class="hover:bg-blue-50/30 transition-colors" style="height:${getRowHeight(r.id, 34)}px;min-height:${getRowHeight(r.id, 34)}px;"
+      draggable="true"
+      ondragstart="startRowDrag('${g.id}','${r.id}', event)"
+      ondragover="onRowDragOver(event)"
+      ondragenter="onRowDragEnter(event)"
+      ondragleave="onRowDragLeave(event)"
+      ondrop="onRowDrop('${g.id}','${r.id}', event)"
+      ondragend="endRowDrag()">
+      <td class="px-2 py-1.5 text-center text-[11px] text-slate-500 font-600 relative freeze-sr">
+        <span class="row-serial">${idx + 1}</span>
+        <span class="row-resizer" onmousedown="startRowResize('${r.id}', event)" title="Drag to resize row"></span>
+      </td>
+      <td class="px-2 py-1.5 text-center freeze-actions">
+        <div class="row-action-wrap">
+          <span class="drag-handle" draggable="true" ondragstart="startRowDrag('${g.id}','${r.id}', event)" ondragend="endRowDrag()" title="Drag to reorder row">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>
+            </svg>
+          </span>
+          <button onclick="duplicateRow('${g.id}','${r.id}')" title="Duplicate" class="row-action-btn">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+          <button onclick="deleteRow('${g.id}','${r.id}')" title="Delete" class="row-action-btn delete">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+            </svg>
+          </button>
+        </div>
+      </td>
+      ${fields.map((key) => {
+        const freezeClass = key === 'bookName' ? 'freeze-main' : '';
+        if (key === 'ph1Percent') return `<td class="px-3 py-1.5 text-center font-600 text-blue-600 ${freezeClass}" id="ph1-${r.id}">${ph1Percent(r)}%</td>`;
+        if (key === 'indesignPh2Percent') return `<td class="px-3 py-1.5 text-center font-700 text-cyan-700 ${freezeClass}" id="ph2pct-${r.id}">${stagePercent(r, 'indesignPh2')}%</td>`;
+        if (key === 'finalProofreadingPercent') return `<td class="px-3 py-1.5 text-center font-700 text-rose-700 ${freezeClass}" id="proofpct-${r.id}">${stagePercent(r, 'finalProofreading')}%</td>`;
+        if (key === 'overallPercent') return `<td class="px-3 py-1.5 text-center font-700 text-indigo-600 ${freezeClass}" id="overall-${r.id}">${overallPercent(r)}%</td>`;
+        if (key === 'finalPercent') return `<td class="px-3 py-1.5 text-center font-600 text-emerald-600 ${freezeClass}" id="final-${r.id}">${finalPercent(r)}%</td>`;
+        if (key === 'translator' || key === 'checker' || key === 'designer' || key === 'designerAfterPh2Percent' || key === 'designerAfterFinalPercent') {
+          const roleField = (key === 'designerAfterPh2Percent' || key === 'designerAfterFinalPercent') ? 'designer' : key;
+          const roleValue = String(r[roleField] || '').trim();
+          const roleOptions = getRoleOptions(roleField);
+          return `<td class="px-3 py-1.5 ${freezeClass}">
+            ${renderManagedSelect(
+              roleOptions,
+              roleValue,
+              `Select ${getRoleLabel(roleField)}`,
+              `handleRoleDropdownAction('${g.id}','${r.id}','${roleField}', this)`
+            )}
+          </td>`;
+        }
+        const isNum = numFields.includes(key);
+        return `<td class="px-3 py-1.5 ${freezeClass}">
+          <input type="${isNum ? 'number' : 'text'}" value="${r[key] ?? ''}"
+            class="w-full min-w-[70px]"
+            onchange="updateCell('${g.id}','${r.id}','${key}',this.value)"
+            ${isNum ? 'min="0"' : ''} />
+        </td>`;
+      }).join('')}
+      ${customCols.map(c => {
+        if (c.type === 'percentage') {
+          return `
+            <td class="px-3 py-1.5">
+              <div class="percent-cell">
+                <input type="number" value="${r[c.id] ?? 0}"
+                  class="w-full min-w-[70px]"
+                  min="0" max="100" step="0.01"
+                  onchange="updateCell('${g.id}','${r.id}','${c.id}',this.value)" />
+                <span>%</span>
+              </div>
+            </td>
+          `;
+        }
+        if (c.type === 'dropdown') {
+          const value = String(r[c.id] || '').trim();
+          const options = getCustomDropdownOptions(g, c.id);
+          return `
+            <td class="px-3 py-1.5">
+              ${renderManagedSelect(
+                options,
+                value,
+                `Select ${c.label || 'Option'}`,
+                `handleCustomDropdownAction('${g.id}','${r.id}','${c.id}', this)`
+              )}
+            </td>
+          `;
+        }
+        return `
+          <td class="px-3 py-1.5">
+            <input type="${c.type === 'number' ? 'number' : 'text'}" value="${r[c.id] ?? ''}"
+              class="w-full min-w-[70px]"
+              ${c.type === 'number' ? 'min="0"' : ''}
+              onchange="updateCell('${g.id}','${r.id}','${c.id}',this.value)" />
+          </td>
+        `;
+      }).join('')}
+    </tr>
+  `;
+}
+
+function renderFooterHTML(g) {
+  const totalBooks = g.rows.length;
+  const phaseCount = STAGE_CONFIG.length;
+  const baseTotalPages = g.rows.reduce((s, r) => s + (Number(r.totalPages) || 0), 0);
+  const totalPages = baseTotalPages * phaseCount;
+  const completed = g.rows.reduce((sum, row) => {
+    return sum + STAGE_CONFIG.reduce((stageSum, stage) => stageSum + stageCompletedPages(row, stage.id), 0);
+  }, 0);
+  const pending = Math.max(0, totalPages - completed);
+  const avgPct = totalPages > 0 ? Math.round((completed / totalPages) * 100) : 0;
+  const rowsWithPages = g.rows.filter(row => (Number(row.totalPages) || 0) > 0);
+  const ph1Pct = rowsWithPages.length
+    ? Math.round(rowsWithPages.reduce((sum, row) => sum + ph1Percent(row), 0) / rowsWithPages.length)
+    : 0;
+  const breakdownCollapsed = phaseBreakdownCollapsed[g.id] ?? true;
+  const stageBreakdown = stageBreakdownForRows(g.rows);
+  const stageCards = stageBreakdown.map(stage => `
+    <div class="rounded-lg border border-slate-200 bg-white/90 px-3 py-2 shadow-sm">
+      <div class="flex items-center justify-between gap-2 text-[11px]">
+        <span class="font-700 text-slate-700">${stage.label}</span>
+        <span class="text-slate-500 tabular-nums">Total: ${formatNumberPlain(stage.totalPages)}</span>
+      </div>
+      <div class="mt-1.5 flex items-center justify-between gap-2 text-[11px] tabular-nums">
+        <span class="text-emerald-700">Completed: ${formatNumberPlain(stage.completedPages)}</span>
+        <span class="text-rose-600">Pending: ${formatNumberPlain(stage.pendingPages)}</span>
+      </div>
+      <div class="mt-1.5 flex items-center gap-2">
+        <div class="h-1.5 flex-1 rounded-full bg-slate-200 overflow-hidden">
+          <div class="h-full rounded-full bg-sky-500" style="width:${stage.percent}%"></div>
+        </div>
+        <span class="text-[11px] font-700 text-slate-600 tabular-nums">${stage.percent}%</span>
+      </div>
+    </div>
+  `).join('');
+  return `
+    <div class="w-full flex flex-wrap gap-2">
+      <span class="summary-pill"><strong>Books:</strong> ${formatNumberPlain(totalBooks)}</span>
+      <span class="summary-pill"><strong>Total Pages (6 Phases):</strong> ${formatNumberPlain(totalPages)}</span>
+      <span class="summary-pill" style="background:#ECFDF5;border-color:#A7F3D0;color:#065F46;"><strong>Completed:</strong> ${formatNumberPlain(completed)}</span>
+      <span class="summary-pill" style="background:#FFFBEB;border-color:#FDE68A;color:#92400E;"><strong>Pending:</strong> ${formatNumberPlain(pending)}</span>
+      <span class="summary-pill"><strong>Avg Completion:</strong> ${avgPct}%</span>
+      <span class="summary-pill"><strong>Ph.1 %:</strong> ${ph1Pct}%</span>
+    </div>
+    <button
+      type="button"
+      onclick="togglePhaseBreakdown('${g.id}')"
+      class="mt-2 inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors text-[11px] font-700"
+      aria-expanded="${!breakdownCollapsed}"
+    >
+      <svg class="chevron ${breakdownCollapsed ? '' : 'open'}" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+      Phase-wise Pages (Completed / Pending)
+    </button>
+    <div class="w-full mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 collapsible ${breakdownCollapsed ? 'collapsed' : ''}" style="max-height:${breakdownCollapsed ? '0' : '600px'}">
+      ${stageCards}
+    </div>
+  `;
+}
+
+function updateFooter(g) {
+  const el = document.getElementById(`footer-${g.id}`);
+  if (el) el.innerHTML = renderFooterHTML(g);
+  populateFilterDropdowns();
+}
+
+function togglePhaseBreakdown(groupId) {
+  phaseBreakdownCollapsed[groupId] = !(phaseBreakdownCollapsed[groupId] ?? true);
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  updateFooter(g);
+}
+
+function updateCustomColLabel(groupId, colId, value) {
+  const g = groups.find(x => x.id === groupId);
+  if (!g) return;
+  const col = (g.customColumns||[]).find(c => c.id === colId);
+  if (col) col.label = value;
+  saveData();
+  if (dashboardOpen) { renderKPICards(); renderCharts(); }
+}
+
+// â”€â”€â”€ Render All â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function renderAll() {
+  const container = document.getElementById('groups-container');
+  container.innerHTML = groups.map((g) => `
+    <section class="section-shell" id="group-${g.id}"
+      ondragover="onLanguageDragOver(event)"
+      ondragenter="onLanguageDragEnter(event)"
+      ondragleave="onLanguageDragLeave(event)"
+      ondrop="onLanguageDrop('${g.id}', event)">
+      <!-- Section Header -->
+      <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200 cursor-pointer select-none section-header-enhanced"
+        style="border-left: 4px solid ${g.color};"
+        onclick="toggleCollapse('${g.id}')">
+        <div class="flex items-center gap-3">
+          <div class="w-3 h-3 rounded-full flex-shrink-0" style="background:${g.color}"></div>
+          <span class="drag-handle" draggable="true" ondragstart="startLanguageDrag('${g.id}', event)" ondragend="endLanguageDrag()" onclick="event.stopPropagation()" title="Drag to reorder language">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>
+            </svg>
+          </span>
+          <span class="font-700 text-gray-800 text-sm">${g.language}</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-600 text-slate-600 bg-white border border-slate-200 shadow-sm">${g.rows.length} books</span>
+          <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-600 text-blue-700 bg-blue-50 border border-blue-200">
+            Horizontal Scroll: ALT+Scroll
+          </span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="event.stopPropagation(); deleteLanguage('${g.id}')"
+            class="p-1.5 rounded-lg hover:bg-red-100 text-slate-300 hover:text-red-500 transition-colors border border-transparent hover:border-red-200" title="Delete language">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            </svg>
+          </button>
+          <svg id="chevron-${g.id}" class="chevron ${collapsedGroups[g.id] ? '' : 'open'}" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Collapsible Body -->
+      <div id="group-body-${g.id}" class="collapsible ${collapsedGroups[g.id] ? 'collapsed' : ''}"
+        style="max-height: ${collapsedGroups[g.id] ? '0' : '9999px'}">
+      </div>
+    </section>
+  `).join('');
+
+  groups.forEach(g => renderGroup(g));
+  refreshStickyOffsets();
+  populateFilterDropdowns();
+  refreshOpenPanels();
+}
+
+function toggleCollapse(groupId) {
+  collapsedGroups[groupId] = !collapsedGroups[groupId];
+  const body = document.getElementById(`group-body-${groupId}`);
+  const chevron = document.getElementById(`chevron-${groupId}`);
+  if (collapsedGroups[groupId]) {
+    body.classList.add('collapsed');
+    body.style.maxHeight = '0';
+    chevron.classList.remove('open');
+  } else {
+    body.classList.remove('collapsed');
+    body.style.maxHeight = '9999px';
+    chevron.classList.add('open');
+  }
+}
+
+// â”€â”€â”€ Import â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function handleImport(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      let imported = 0, skipped = 0;
+      const schemaTypeMap = new Map();
+
+      if (wb.SheetNames.includes(SCHEMA_SHEET_NAME)) {
+        const schemaWs = wb.Sheets[SCHEMA_SHEET_NAME];
+        const schemaRows = XLSX.utils.sheet_to_json(schemaWs, { defval: '' });
+        schemaRows.forEach(row => {
+          const language = normalizeLabel(row.Language || row.language || '');
+          const column = normalizeLabel(row.Column || row.column || row['Column Label'] || '');
+          const type = normalizeLabel(row.Type || row.type || '');
+          if (!language || !column || !type) return;
+          if (!['text', 'number', 'percentage', 'dropdown'].includes(type)) return;
+          schemaTypeMap.set(`${language}::${column}`, type);
+        });
+      }
+
+      const importedGroups = [];
+      wb.SheetNames.forEach((sheetName, sheetIndex) => {
+        if (isMetadataSheet(sheetName)) return;
+        const ws = wb.Sheets[sheetName];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        if (!rows.length) return;
+        const color = LANG_COLORS[sheetIndex % LANG_COLORS.length];
+        const baseLanguageName = getSheetBaseName(sheetName) || sheetName;
+        const languageSlug = baseLanguageName
+          .toLowerCase()
+          .replace(/[^\w\s-]/g, '')
+          .replace(/\s+/g, '-')
+          .replace(/-+/g, '-')
+          .replace(/^-+|-+$/g, '') || 'lang';
+        const g = { id: `lang-${languageSlug}-${uid('l')}`, language: baseLanguageName, color, customColumns: [], rows: [] };
+
+        const fieldMap = {
+          'sr no': 'sortOrder', 'sr. no': 'sortOrder', 'serial no': 'sortOrder', 'serial number': 'sortOrder', '#': 'sortOrder',
+          'book name': 'bookName', 'volume name': 'bookName', 'title': 'bookName',
+          'total pages': 'totalPages', 'pages': 'totalPages',
+          'translation done': 'translationDone', 'translated pages': 'translationDone',
+          'translator': 'translator',
+          'checking phase': 'checkingPhase', 'checked pages': 'checkingPhase', 'checker': 'checker',
+          'indesign ph.1': 'indesignPh1', 'indesign ph1': 'indesignPh1', 'indesign phase 1': 'indesignPh1',
+          'ph.1 %': 'ph1Percent', 'ph1 %': 'ph1Percent', 'ph1%': 'ph1Percent',
+          'designer': 'designer',
+          'designerafterph2': 'designer',
+          'designerafterph2%': 'designer',
+          'designer(afterph2%)': 'designer',
+          'designerafterfinal': 'designer',
+          'designerafterfinal%': 'designer',
+          'designer(afterfinal%)': 'designer',
+          'indesign ph.2': 'indesignPh2', 'indesign ph2': 'indesignPh2', 'indesign phase 2': 'indesignPh2',
+          'indesign ph.2 %': 'indesignPh2Percent', 'indesign ph2 %': 'indesignPh2Percent', 'indesignph2%': 'indesignPh2Percent',
+          'final proofread': 'finalProofreading', 'final proofreading': 'finalProofreading',
+          'proofread %': 'finalProofreadingPercent', 'proofreading %': 'finalProofreadingPercent', 'proofread%': 'finalProofreadingPercent', 'proofreading%': 'finalProofreadingPercent',
+          'overall %': 'overallPercent', 'overall%': 'overallPercent', 'overall percentage': 'overallPercent',
+          'final indesign update': 'finalIndesignUpdate', 'final update': 'finalIndesignUpdate',
+          'indesign final phase pages': 'finalIndesignUpdate', 'indesign final phase page': 'finalIndesignUpdate', 'indesign final phase': 'finalIndesignUpdate',
+          'in design final phase pages': 'finalIndesignUpdate',
+          'indesign final': 'finalIndesignUpdate', 'final indesign': 'finalIndesignUpdate', 'indesign final pages': 'finalIndesignUpdate',
+          'final %': 'finalPercent', 'final%': 'finalPercent',
+        };
+        const ignoredImportHeaders = new Set([
+          'pending',
+          'pending work',
+          'pending pages',
+          'pending page',
+          'pending %',
+          'pending percentage',
+        ]);
+        const numFields = ['totalPages','translationDone','checkingPhase','indesignPh1','indesignPh2','finalProofreading','finalIndesignUpdate','sortOrder'];
+        const rawHeaders = Object.keys(rows[0] || {});
+        const customMap = {};
+
+        const inferCustomType = (header, values) => {
+          const normHeader = normalizeLabel(header);
+          const samples = values
+            .map(v => String(v ?? '').trim())
+            .filter(Boolean)
+            .slice(0, 20);
+          if (!samples.length) return 'text';
+
+          const percentHeader = normHeader.includes('%') || normHeader.includes('percent') || normHeader.includes('percentage');
+          const percentLikeCount = samples.filter(v => /%$/.test(v)).length;
+          if (percentHeader || percentLikeCount >= Math.ceil(samples.length * 0.5)) return 'percentage';
+
+          const allNumeric = samples.every(v => !Number.isNaN(Number(v.replace(/[^0-9.-]/g,''))));
+          if (allNumeric) return 'number';
+
+          const unique = new Set(samples.map(v => v.toLowerCase()));
+          if (unique.size <= 10 && samples.length >= 3) return 'dropdown';
+          return 'text';
+        };
+
+        rawHeaders.forEach(h => {
+          const norm = normalizeLabel(h);
+          if (ignoredImportHeaders.has(norm)) return;
+          if (fieldMap[norm]) return;
+          const existing = (g.customColumns || []).find(c => normalizeLabel(c.label) === norm);
+          if (existing) { customMap[norm] = existing.id; return; }
+          const colId = uid('col');
+          const sample = rows.map(r => r[h]);
+          const schemaType = schemaTypeMap.get(`${normalizeLabel(baseLanguageName)}::${norm}`);
+          const type = schemaType || inferCustomType(h, sample);
+          g.customColumns.push({ id: colId, label: h, type });
+          g.rows.forEach(r => { r[colId] = type === 'number' || type === 'percentage' ? 0 : ''; });
+          customMap[norm] = colId;
+        });
+
+        rows.forEach(row => {
+          const bookHeader = rawHeaders.find(h => fieldMap[normalizeLabel(h)] === 'bookName');
+          const rawBook = String(bookHeader ? row[bookHeader] : '').trim();
+          if (!rawBook || rawBook.toUpperCase().startsWith('TOTAL')) { skipped++; return; }
+
+          const r = makeEmptyRow(sheetName.slice(0,2));
+          Object.entries(row).forEach(([k, v]) => {
+            const norm = normalizeLabel(k);
+            if (ignoredImportHeaders.has(norm)) return;
+            const mapped = fieldMap[norm];
+            if (mapped) {
+              if (mapped === 'ph1Percent' || mapped === 'indesignPh2Percent' || mapped === 'finalProofreadingPercent' || mapped === 'overallPercent' || mapped === 'finalPercent') return;
+              r[mapped] = numFields.includes(mapped) ? (Number(String(v).replace(/[^0-9.-]/g,'')) || 0) : String(v || '');
+              return;
+            }
+            const customId = customMap[norm];
+            if (customId) {
+              const cc = (g.customColumns || []).find(c => c.id === customId);
+              if (cc?.type === 'number' || cc?.type === 'percentage') {
+                const cleaned = cc.type === 'percentage'
+                  ? String(v).replace(/[^0-9.-]/g,'')
+                  : String(v).replace(/[^0-9.-]/g,'');
+                r[customId] = Number(cleaned) || 0;
+              } else {
+                r[customId] = String(v || '');
+              }
+            }
+          });
+          g.rows.push(r);
+          imported++;
+        });
+        importedGroups.push(g);
+      });
+
+      if (!importedGroups.length) {
+        showToast('No valid data found in the selected file', 'error');
+        event.target.value = '';
+        return;
+      }
+
+      groups = removeDuplicateComputedCustomColumns(importedGroups);
+      collapsedGroups = {};
+
+      saveData();
+      renderAll();
+      if (dashboardOpen) { renderKPICards(); renderCharts(); }
+      showToast(`Data Replaced Successfully (${imported} rows${skipped ? `, ${skipped} skipped` : ''})`);
+    } catch(err) {
+      showToast('Import failed: ' + err.message, 'error');
+    }
+    event.target.value = '';
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// â”€â”€â”€ Export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+function handleExport() {
+  try {
+    const wb = XLSX.utils.book_new();
+    const schemaRows = [];
+    const usedSheetNames = new Set();
+    const nextUniqueSheetName = (rawName) => {
+      const base = toSafeSheetName(rawName);
+      if (!usedSheetNames.has(base)) {
+        usedSheetNames.add(base);
+        return base;
+      }
+      let i = 2;
+      while (true) {
+        const suffix = ` (${i})`;
+        const candidate = `${base.slice(0, 31 - suffix.length)}${suffix}`;
+        if (!usedSheetNames.has(candidate)) {
+          usedSheetNames.add(candidate);
+          return candidate;
+        }
+        i++;
+      }
+    };
+
+    groups.forEach(g => {
+      const fixedCols = getOrderedFixedColumns();
+      const headers = ['Sr. No', ...fixedCols.map(k => columnHeaders[k])];
+      const customCols = g.customColumns || [];
+      customCols.forEach(c => {
+        schemaRows.push({
+          Language: g.language,
+          Column: c.label,
+          Type: c.type,
+        });
+      });
+      customCols.forEach(c => headers.push(c.label));
+      headers.push('Pending Work');
+
+      const rows = g.rows.map((r, idx) => {
+        const row = {};
+        row['Sr. No'] = idx + 1;
+        fixedCols.forEach(key => {
+          const label = columnHeaders[key];
+          if (key === 'ph1Percent') row[label] = ph1Percent(r) + '%';
+          else if (key === 'indesignPh2Percent') row[label] = stagePercent(r, 'indesignPh2') + '%';
+          else if (key === 'finalProofreadingPercent') row[label] = stagePercent(r, 'finalProofreading') + '%';
+          else if (key === 'overallPercent') row[label] = overallPercent(r) + '%';
+          else if (key === 'finalPercent') row[label] = finalPercent(r) + '%';
+          else if (key === 'designerAfterPh2Percent' || key === 'designerAfterFinalPercent') row[label] = r.designer ?? '';
+          else row[label] = r[key] ?? '';
+        });
+        customCols.forEach(c => { row[c.label] = r[c.id] ?? ''; });
+        row['Pending Work'] = pendingWork(r);
+        return row;
+      });
+
+      // Footer row
+      const footer = {};
+      footer['Sr. No'] = '— TOTALS —';
+      footer[columnHeaders.totalPages || 'Total Pages'] = g.rows.reduce((s,r)=>s+(Number(r.totalPages) || 0),0);
+      footer[columnHeaders.finalIndesignUpdate || 'InDesign Final Phase Pages'] = g.rows.reduce((s,r)=>s+stageCompletedPages(r, 'finalIndesignUpdate'),0);
+      footer['Pending Work'] = g.rows.reduce((s,r)=>s+pendingWork(r),0);
+      rows.push(footer);
+
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, nextUniqueSheetName(g.language));
+    });
+
+    // Summary sheet
+    const kpis = computeKPIs();
+    const summaryRows = kpis.map(k => ({ Metric: k.label, Value: k.value }));
+    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
+
+    // Schema sheet for preserving custom column types across export/import
+    if (schemaRows.length) {
+      const wsSchema = XLSX.utils.json_to_sheet(schemaRows);
+      XLSX.utils.book_append_sheet(wb, wsSchema, SCHEMA_SHEET_NAME);
+    }
+
+    XLSX.writeFile(wb, 'Translation_Seva_Report.xlsx');
+    showToast('Exported: Translation_Seva_Report.xlsx');
+  } catch(err) {
+    showToast('Export failed: ' + err.message, 'error');
+  }
+}
+
+// â”€â”€â”€ Init â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+window.addEventListener('beforeunload', () => {
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+    saveData();
+  }
+});
+
+loadData();
+renderAll();
+</script>
+</body>
+</html>
